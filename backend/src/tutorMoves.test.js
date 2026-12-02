@@ -21,4 +21,13 @@ describe("parseMoveFromTutorText", () => {
     expect(parseMoveFromTutorText("Look at the whole cube first.")).toBeNull();
     expect(parseMoveFromTutorText("")).toBeNull();
   });
+
+  it("does not read a phase name or a hyphenated word as a move", () => {
+    expect(parseMoveFromTutorText("Insert the first F2L pair.")).toBeNull();
+    expect(parseMoveFromTutorText("A U-turn is fine here.")).toBeNull();
+  });
+
+  it("still finds the move after a phase name", () => {
+    expect(parseMoveFromTutorText("For the F2L pair, do R' now.")).toBe("R'");
+  });
 });

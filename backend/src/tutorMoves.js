@@ -4,6 +4,7 @@ const FACE = "[UDLRFB]";
  * Pull the first coaching move out of tutor text.
  * Notation such as R' must win over the bare face letter, because an apostrophe
  * is not a word character and a word-boundary pattern would otherwise return R.
+ * Phase names such as F2L and words such as U-turn are not moves.
  * @param {string} text
  * @returns {string | null}
  */
@@ -13,7 +14,7 @@ export function parseMoveFromTutorText(text) {
   }
 
   const pattern = new RegExp(
-    `\\b(${FACE})(?:\\s*(2|'|prime|counter[- ]?clockwise|double|twice|clockwise))?(?![A-Za-z])`,
+    `\\b(${FACE})(?:\\s*(2|'|prime|counter[- ]?clockwise|double|twice|clockwise))?(?![A-Za-z0-9]|-[A-Za-z])`,
     "i"
   );
   const match = text.match(pattern);
