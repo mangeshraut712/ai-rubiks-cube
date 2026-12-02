@@ -30,4 +30,13 @@ describe("parseMoveFromTutorText", () => {
   it("still finds the move after a phase name", () => {
     expect(parseMoveFromTutorText("For the F2L pair, do R' now.")).toBe("R'");
   });
+
+  it("does not read the d of a contraction as a D move", () => {
+    expect(parseMoveFromTutorText("I'd suggest looking at the cube first.")).toBeNull();
+    expect(parseMoveFromTutorText("We'd do R now.")).toBe("R");
+  });
+
+  it("keeps the first move of a hyphenated sequence", () => {
+    expect(parseMoveFromTutorText("Try R-U-R' for this case.")).toBe("R");
+  });
 });
