@@ -46,6 +46,14 @@ describe("parseMoveFromTutorText", () => {
     expect(parseMoveFromTutorText("I’d start with U.")).toBe("U");
   });
 
+  it("keeps the first move of a quoted space-separated algorithm", () => {
+    expect(parseMoveFromTutorText("Try 'R2 U R' next.")).toBe("R2");
+    expect(parseMoveFromTutorText("Try 'R U R' next.")).toBe("R");
+    expect(parseMoveFromTutorText("Try 'R'  U R2' next.")).toBe("R'");
+    expect(parseMoveFromTutorText("Do U before 'R2 F'.")).toBe("U");
+    expect(parseMoveFromTutorText("He said 'R is the face', then U.")).toBe("U");
+  });
+
   it("keeps the first move of a hyphenated sequence", () => {
     expect(parseMoveFromTutorText("Try R-U-R' for this case.")).toBe("R");
   });

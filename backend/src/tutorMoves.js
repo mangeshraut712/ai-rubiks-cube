@@ -16,7 +16,7 @@ export function parseMoveFromTutorText(text) {
 
   // Keep a closing quotation mark from being read as a prime suffix.
   const move = FACE + "(?:2|')?";
-  const sequence = move + "(?:-" + move + ")*";
+  const sequence = move + "(?:(?:-|[ \\t]+)" + move + ")*";
   const quotedMoves = new RegExp(
     `(?<![\\p{L}\\p{N}_])(?:'(${sequence})'|‘(${sequence})’)(?![\\p{L}\\p{N}_])`,
     "giu"
