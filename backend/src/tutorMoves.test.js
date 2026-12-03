@@ -36,6 +36,16 @@ describe("parseMoveFromTutorText", () => {
     expect(parseMoveFromTutorText("We'd do R now.")).toBe("R");
   });
 
+  it("keeps quoted moves in order without treating closing quotes as prime notation", () => {
+    expect(parseMoveFromTutorText("Do 'R2', then U.")).toBe("R2");
+    expect(parseMoveFromTutorText("Do 'R' next.")).toBe("R");
+    expect(parseMoveFromTutorText("Do 'R'' next.")).toBe("R'");
+    expect(parseMoveFromTutorText("Do 'R-U-R'' next.")).toBe("R");
+    expect(parseMoveFromTutorText("Do ‘R2’ next.")).toBe("R2");
+    expect(parseMoveFromTutorText("R first, then 'U2'.")).toBe("R");
+    expect(parseMoveFromTutorText("I’d start with U.")).toBe("U");
+  });
+
   it("keeps the first move of a hyphenated sequence", () => {
     expect(parseMoveFromTutorText("Try R-U-R' for this case.")).toBe("R");
   });

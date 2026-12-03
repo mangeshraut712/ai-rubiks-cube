@@ -14,11 +14,20 @@ export function parseMoveFromTutorText(text) {
     return null;
   }
 
+  // Keep a closing quotation mark from being read as a prime suffix.
+  const move = FACE + "(?:2|')?";
+  const sequence = move + "(?:-" + move + ")*";
+  const quotedMoves = new RegExp(
+    `(?<![\\p{L}\\p{N}_])(?:'(${sequence})'|‘(${sequence})’)(?![\\p{L}\\p{N}_])`,
+    "giu"
+  );
+  const notation = text.replace(quotedMoves, (_, straight, curly) => `"${straight ?? curly}"`);
+
   const pattern = new RegExp(
     `(?<!['’])\\b(${FACE})(?:\\s*(2|'|prime|counter[- ]?clockwise|double|twice|clockwise))?(?![A-Za-z0-9]|-[A-Za-z]{2})`,
     "i"
   );
-  const match = text.match(pattern);
+  const match = notation.match(pattern);
   if (!match) {
     return null;
   }
