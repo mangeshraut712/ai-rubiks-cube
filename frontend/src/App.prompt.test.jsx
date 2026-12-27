@@ -25,6 +25,24 @@ afterEach(() => {
   useCubeStore.setState(useCubeStore.getInitialState());
 });
 
+it("keeps a lab tab's theme when practice changes contrast", () => {
+  useCubeStore.setState({ isDarkMode: false });
+  const view = render(<MemoryRouter><App routeView="practice" /></MemoryRouter>);
+  try {
+    localStorage.setItem("cubey-theme", "dark");
+    act(() => window.dispatchEvent(new StorageEvent("storage", {
+      key: "cubey-theme", newValue: "dark"
+    })));
+    act(() => useCubeStore.getState().updateSettings({ highContrast: true }));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(localStorage.getItem("cubey-theme")).toBe("dark");
+  } finally {
+    view.unmount();
+    localStorage.removeItem("cubey-theme");
+    document.documentElement.classList.remove("dark", "high-contrast");
+  }
+});
+
 async function connect() {
   let socket;
   const sent = [];
