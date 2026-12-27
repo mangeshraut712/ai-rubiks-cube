@@ -42,10 +42,14 @@ function getInitialDarkMode() {
 
 const storageKey = "cube-store";
 const storage = createSafeStorage();
-let lastSnapshot;
+let lastSnapshot = null;
 const trackedStorage = {
+  // Checking for a change must not mark it as consumed before Zustand reads it.
+  peek(key) {
+    return storage.getItem(key);
+  },
   getItem(key) {
-    lastSnapshot = storage.getItem(key);
+    lastSnapshot = trackedStorage.peek(key);
     return lastSnapshot;
   },
   setItem(key, value) {
@@ -60,8 +64,9 @@ const trackedStorage = {
 
 function refreshSharedState() {
   // Read the current snapshot, since storage events can arrive out of order.
-  const snapshot = storage.getItem(storageKey);
+  const snapshot = trackedStorage.peek(storageKey);
   if (snapshot !== null && snapshot !== lastSnapshot) {
+    // Zustand catches parse failures and leaves the current practice state intact.
     useCubeStore.persist.rehydrate();
   }
 }

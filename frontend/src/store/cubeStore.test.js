@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createSolvedCubeState } from "../utils/cubeColors";
 import { applyMoveToState } from "../utils/cubeLogic";
@@ -83,7 +83,14 @@ describe("cube store statistics", () => {
 });
 
 describe("practice tabs", () => {
-  beforeEach(resetStore);
+  beforeEach(() => {
+    useCubeStore.persist.clearStorage();
+    useCubeStore.setState(useCubeStore.getInitialState(), true);
+  });
+
+  afterEach(() => {
+    useCubeStore.persist.clearStorage();
+  });
 
   function saveMovesElsewhere(totalMoves) {
     const snapshot = JSON.parse(localStorage.getItem("cube-store"));
@@ -114,6 +121,23 @@ describe("practice tabs", () => {
     expect(saved.settings.autoRotate).toBe(true);
     useCubeStore.getState().applyMove("R");
     expect(useCubeStore.getState().statistics.totalMoves).toBe(3);
+  });
+
+  it("seeds each practice tab test with default settings", () => {
+    const saved = JSON.parse(localStorage.getItem("cube-store")).state;
+    expect(saved.settings.autoRotate).toBe(false);
+    expect(useCubeStore.getState().settings.autoRotate).toBe(false);
+  });
+
+  it("keeps local moves through malformed JSON and accepts the next valid snapshot", () => {
+    useCubeStore.getState().applyMove("R");
+    localStorage.setItem("cube-store", "{");
+    useCubeStore.getState().applyMove("U");
+    expect(useCubeStore.getState().statistics.totalMoves).toBe(2);
+    saveMovesElsewhere(5);
+    useCubeStore.getState().applyMove("F");
+    expect(useCubeStore.getState().statistics.totalMoves).toBe(6);
+    expect(useCubeStore.getState().moveHistory).toHaveLength(3);
   });
 
   it("refreshes shared stats without replacing the local move history or echoing writes", () => {
