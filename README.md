@@ -286,6 +286,8 @@ DEMO_MODE=false
 VITE_BACKEND_ORIGIN=http://localhost:8080
 ```
 
+With `DEMO_MODE=true`, select **Request a hint** in a connected tutor session to try a sample hint without a camera frame. Regular sessions still need a frame.
+
 Optional values:
 
 ```bash

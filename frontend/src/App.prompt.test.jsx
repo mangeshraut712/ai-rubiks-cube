@@ -28,6 +28,7 @@ afterEach(() => {
 async function connect() {
   let socket;
   const sent = [];
+  const hints = [];
   class TestSocket {
     static OPEN = 1;
     readyState = 1;
@@ -37,6 +38,7 @@ async function connect() {
     send(data) {
       if (typeof data !== "string") return;
       const message = JSON.parse(data);
+      if (message.type === "hint_request") hints.push(message);
       if (message.type === "user_text") sent.push(message.text);
     }
     close() {
@@ -65,7 +67,7 @@ async function connect() {
     await waitFor(() => expect(socket).not.toBe(previous), { timeout: 3000 });
     act(() => socket.onopen());
   }
-  return { input, type, send, sent, socket, reconnect };
+  return { input, type, send, sent, socket, reconnect, hints };
 }
 
 it("sends a suggestion without losing the question being edited", async () => {
@@ -107,4 +109,26 @@ it("keeps a draft if the socket closes just before Send", async () => {
   send();
   expect(sent).toEqual(["Next move?"]);
   expect(input).toHaveValue("");
+});
+
+it("requests a camera-free hint only on the socket that announced demo mode", async () => {
+  const { socket, reconnect, hints } = await connect();
+  const ask = () => fireEvent.click(screen.getByRole("button", { name: /Request a hint/i }));
+  const receive = (message) => act(async () => socket.onmessage({ data: JSON.stringify(message) }));
+
+  ask();
+  expect(hints).toEqual([]);
+  expect(screen.getAllByText(/No video frame available yet for hint/).length).toBeGreaterThan(0);
+
+  await receive({ type: "status", status: "demo_mode" });
+  await receive({ type: "status", status: "connected" });
+  ask();
+  expect(hints).toEqual([{ type: "hint_request" }]);
+  await receive({ type: "hint_response", text: "Demo hint: keep white on top." });
+  expect(screen.getAllByText(/keep white on top/).length).toBeGreaterThan(0);
+
+  await reconnect();
+  ask();
+  expect(hints).toHaveLength(1);
+  expect(screen.getAllByText(/No video frame available yet for hint/).length).toBeGreaterThan(0);
 });

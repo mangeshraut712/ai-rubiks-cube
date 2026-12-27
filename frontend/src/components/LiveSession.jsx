@@ -89,6 +89,7 @@ const LiveSession = forwardRef(function LiveSession(
   const reconnectAttemptRef = useRef(0);
   const unmountedRef = useRef(false);
   const lastFrameRef = useRef(null);
+  const demoSocketRef = useRef(null);
   const lastInterruptMsRef = useRef(0);
   const aboveInterruptThresholdSinceRef = useRef(null);
 
@@ -277,6 +278,7 @@ const LiveSession = forwardRef(function LiveSession(
 
     wsTargetRef.current = targetUrl;
     const socket = new WebSocket(targetUrl);
+    demoSocketRef.current = null;
     wsRef.current = socket;
     socket.binaryType = "arraybuffer";
 
@@ -300,6 +302,8 @@ const LiveSession = forwardRef(function LiveSession(
               emitStatus(message.status);
             }
             if (message.status === "demo_mode") {
+              // The same socket also reports "connected" after entering demo mode.
+              if (socket === wsRef.current) demoSocketRef.current = socket;
               setPermissionError("");
               emitError("");
               emitTranscriptEntry({
@@ -573,6 +577,10 @@ const LiveSession = forwardRef(function LiveSession(
   useImperativeHandle(ref, () => ({
     requestHint() {
       if (!lastFrameRef.current) {
+        if (wsRef.current?.readyState === WebSocket.OPEN && wsRef.current === demoSocketRef.current) {
+          sendJson({ type: "hint_request" });
+          return;
+        }
         emitError("No video frame available yet for hint.");
         return;
       }
