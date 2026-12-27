@@ -5,6 +5,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
+import { THEME_STORAGE_KEY } from "../utils/theme";
 import { createSolvedCubeState } from "../utils/cubeColors";
 
 
@@ -226,7 +227,20 @@ export const useCubeStore = create(
           isDarkMode: state.isDarkMode,
           settings: state.settings,
           tutorialCompleted: state.tutorialCompleted
-        })
+        }),
+        merge: (persisted, current) => {
+          const merged = { ...current, ...persisted };
+          // Match the first paint in index.html. The lab only writes the shared key.
+          try {
+            const theme = window.localStorage.getItem(THEME_STORAGE_KEY);
+            if (theme === "dark" || theme === "light") {
+              merged.isDarkMode = theme === "dark";
+            }
+          } catch {
+            // Keep the stored practice preference or system default.
+          }
+          return merged;
+        }
       }
     )
   )
