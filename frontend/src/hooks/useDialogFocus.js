@@ -7,7 +7,7 @@ export function useDialogFocus() {
     const dialog = ref.current;
     const opener = document.activeElement;
     const close = dialog.querySelector(".modal-close");
-    close.focus();
+    (close ?? dialog).focus();
 
     function containTab(event) {
       if (event.key !== "Tab" || event.defaultPrevented) return;

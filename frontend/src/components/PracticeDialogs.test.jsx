@@ -2,6 +2,24 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import Statistics from "./Statistics";
 import Settings from "./Settings";
+import { useDialogFocus } from "../hooks/useDialogFocus";
+
+it("focuses the dialog when no close button is available", () => {
+  function Panel() {
+    const ref = useDialogFocus();
+    return (
+      <div role="dialog" ref={ref} tabIndex={-1}>
+        <button>Continue</button>
+      </div>
+    );
+  }
+
+  render(<Panel />);
+  const dialog = screen.getByRole("dialog");
+  expect(document.activeElement).toBe(dialog);
+  fireEvent.keyDown(dialog, { key: "Tab" });
+  expect(document.activeElement).toBe(screen.getByRole("button"));
+});
 
 describe.each([
   ["Statistics", Statistics],
