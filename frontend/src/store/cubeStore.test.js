@@ -81,3 +81,34 @@ describe("cube store statistics", () => {
     expect(statistics.averageTime).toBe(121.5);
   });
 });
+
+describe("practice tabs", () => {
+  beforeEach(resetStore);
+
+  function saveMovesElsewhere(totalMoves) {
+    const snapshot = JSON.parse(localStorage.getItem("cube-store"));
+    snapshot.state.statistics.totalMoves = totalMoves;
+    localStorage.setItem("cube-store", JSON.stringify(snapshot));
+  }
+
+  it("keeps newer totals even before the storage event arrives", () => {
+    saveMovesElsewhere(2);
+    useCubeStore.getState().updateSettings({ autoRotate: true });
+    const saved = JSON.parse(localStorage.getItem("cube-store")).state;
+    expect(saved.statistics.totalMoves).toBe(2);
+    expect(saved.settings.autoRotate).toBe(true);
+    useCubeStore.getState().applyMove("R");
+    expect(useCubeStore.getState().statistics.totalMoves).toBe(3);
+  });
+
+  it("refreshes shared stats without replacing the local move history or echoing writes", () => {
+    useCubeStore.getState().applyMove("F");
+    const history = useCubeStore.getState().moveHistory;
+    saveMovesElsewhere(4);
+    const saved = localStorage.getItem("cube-store");
+    window.dispatchEvent(new StorageEvent("storage", { key: "cube-store", newValue: saved }));
+    expect(useCubeStore.getState().statistics.totalMoves).toBe(4);
+    expect(useCubeStore.getState().moveHistory).toBe(history);
+    expect(localStorage.getItem("cube-store")).toBe(saved);
+  });
+});

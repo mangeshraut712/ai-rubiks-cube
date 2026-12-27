@@ -40,10 +40,52 @@ function getInitialDarkMode() {
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
+const storageKey = "cube-store";
+const storage = createSafeStorage();
+let lastSnapshot;
+const trackedStorage = {
+  getItem(key) {
+    lastSnapshot = storage.getItem(key);
+    return lastSnapshot;
+  },
+  setItem(key, value) {
+    storage.setItem(key, value);
+    lastSnapshot = value;
+  },
+  removeItem(key) {
+    storage.removeItem(key);
+    lastSnapshot = null;
+  }
+};
+
+function refreshSharedState() {
+  // Read the current snapshot, since storage events can arrive out of order.
+  const snapshot = storage.getItem(storageKey);
+  if (snapshot !== null && snapshot !== lastSnapshot) {
+    useCubeStore.persist.rehydrate();
+  }
+}
+
+// A background tab can take an action before receiving its storage event.
+// Refresh before Immer computes an update, including increments and undo.
+function withCurrentSnapshot(set) {
+  return (...args) => {
+    refreshSharedState();
+    return set(...args);
+  };
+}
+
+function syncPracticeTabs(initialize) {
+  return (set, get, api) => {
+    api.setState = withCurrentSnapshot(api.setState);
+    return initialize(withCurrentSnapshot(set), get, api);
+  };
+}
+
 export const useCubeStore = create(
   immer(
     persist(
-      (set, get) => ({
+      syncPracticeTabs((set, get) => ({
         // Cube state
         cubeState: createSolvedCubeState(),
         moveHistory: [],
@@ -217,10 +259,10 @@ export const useCubeStore = create(
             return false;
           }
         }
-      }),
+      })),
       {
-        name: "cube-store",
-        storage: createJSONStorage(createSafeStorage),
+        name: storageKey,
+        storage: createJSONStorage(() => trackedStorage),
         partialize: (state) => ({
           statistics: state.statistics,
           isDarkMode: state.isDarkMode,
@@ -231,6 +273,14 @@ export const useCubeStore = create(
     )
   )
 );
+
+if (typeof window !== "undefined") {
+  const onStorage = (event) => {
+    if (event.key === storageKey) refreshSharedState();
+  };
+  window.addEventListener("storage", onStorage);
+  import.meta.hot?.dispose(() => window.removeEventListener("storage", onStorage));
+}
 
 // Selector hooks for performance
 export const useCubeState = () => useCubeStore((state) => state.cubeState);
