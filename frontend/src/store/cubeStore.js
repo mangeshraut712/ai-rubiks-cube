@@ -197,7 +197,8 @@ export const useCubeStore = create(
         setConnectionStatus: (status) => set({ connectionStatus: status }),
         setChallengeMode: (enabled) => set({ challengeMode: enabled }),
 
-        toggleDarkMode: () => set((state) => ({ isDarkMode: !state.isDarkMode })),
+        // Capture the choice shown by this tab before set refreshes shared fields.
+        toggleDarkMode: () => set({ isDarkMode: !get().isDarkMode }),
 
         setActiveMove: (move) => set({ activeMove: move, isAnimating: !!move }),
         setHintText: (text) => set({ hintText: text }),

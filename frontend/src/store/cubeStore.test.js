@@ -91,6 +91,21 @@ describe("practice tabs", () => {
     localStorage.setItem("cube-store", JSON.stringify(snapshot));
   }
 
+  it.each([false, true])("toggles the visible theme from %s before a delayed update", (initial) => {
+    useCubeStore.setState({ isDarkMode: initial });
+    const snapshot = JSON.parse(localStorage.getItem("cube-store"));
+    snapshot.state.isDarkMode = !initial;
+    snapshot.state.statistics.totalMoves = 3;
+    localStorage.setItem("cube-store", JSON.stringify(snapshot));
+
+    useCubeStore.getState().toggleDarkMode();
+
+    const saved = JSON.parse(localStorage.getItem("cube-store")).state;
+    expect(saved.isDarkMode).toBe(!initial);
+    expect(saved.statistics.totalMoves).toBe(3);
+    expect(useCubeStore.getState().isDarkMode).toBe(!initial);
+  });
+
   it("keeps newer totals even before the storage event arrives", () => {
     saveMovesElsewhere(2);
     useCubeStore.getState().updateSettings({ autoRotate: true });
