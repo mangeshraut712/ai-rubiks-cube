@@ -66,6 +66,7 @@ async function connect({ ready = true } = {}) {
     act(() => previous.onclose());
     await waitFor(() => expect(socket).not.toBe(previous), { timeout: 3000 });
     act(() => socket.onopen());
+    return socket;
   }
   return { input, type, send, sent, socket, reconnect, hints };
 }
@@ -90,10 +91,21 @@ it("requests a camera-free hint only on the socket that announced demo mode", as
   await receive({ type: "hint_response", text: "Demo hint: keep white on top." });
   expect(screen.getAllByText(/keep white on top/).length).toBeGreaterThan(0);
 
-  await reconnect();
+  const replacement = await reconnect();
   ask();
   expect(hints).toHaveLength(1);
   expect(screen.getAllByText(/No video frame available yet for hint/).length).toBeGreaterThan(0);
+
+  const status = (value) => act(async () =>
+    replacement.onmessage({ data: JSON.stringify({ type: "status", status: value }) })
+  );
+  await status("demo_mode");
+  await receive({ type: "status", status: "connected" }); // Previous socket.
+  ask();
+  expect(hints).toHaveLength(1);
+  await status("connected");
+  ask();
+  expect(hints).toEqual([{ type: "hint_request" }, { type: "hint_request" }]);
 });
 
 it("sends a suggestion without losing the question being edited", async () => {

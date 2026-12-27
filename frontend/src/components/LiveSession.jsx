@@ -529,6 +529,8 @@ const LiveSession = forwardRef(function LiveSession(
       reconnectTimerRef.current = null;
     }
 
+    demoSessionRef.current = null;
+
     if (frameIntervalRef.current) {
       clearInterval(frameIntervalRef.current);
       frameIntervalRef.current = null;
