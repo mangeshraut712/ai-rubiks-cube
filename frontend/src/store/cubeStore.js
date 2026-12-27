@@ -33,6 +33,15 @@ function createSafeStorage() {
   };
 }
 
+function readSharedTheme() {
+  try {
+    return window.localStorage.getItem(THEME_STORAGE_KEY);
+  } catch {
+    // Retain the current preference until storage becomes available again.
+    return null;
+  }
+}
+
 function getInitialDarkMode() {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
     return false;
@@ -160,7 +169,7 @@ export const useCubeStore = create(
 
         toggleDarkMode: () => setTheme({ isDarkMode: !get().isDarkMode }),
         refreshTheme: () => {
-          const theme = window.localStorage.getItem(THEME_STORAGE_KEY);
+          const theme = readSharedTheme();
           if (theme === "dark" || theme === "light") setTheme({ isDarkMode: theme === "dark" });
         },
 
@@ -236,15 +245,9 @@ export const useCubeStore = create(
         }),
         merge: (persisted, current) => {
           const merged = { ...current, ...persisted };
-          // Match the first paint in index.html. The lab only writes the shared key.
-          try {
-            const theme = window.localStorage.getItem(THEME_STORAGE_KEY);
-            if (theme === "dark" || theme === "light") {
-              merged.isDarkMode = theme === "dark";
-            }
-          } catch {
-            // Keep the stored practice preference or system default.
-          }
+          // Both lab and practice use this key for first paint in index.html.
+          const theme = readSharedTheme();
+          if (theme === "dark" || theme === "light") merged.isDarkMode = theme === "dark";
           return merged;
         }
       }
