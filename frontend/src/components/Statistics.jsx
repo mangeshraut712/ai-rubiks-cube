@@ -122,6 +122,7 @@ export default function Statistics({ onClose }) {
         className="modal-shell max-w-6xl"
         ref={dialogRef}
         role="dialog"
+        tabIndex={-1}
         aria-modal="true"
         aria-labelledby="statistics-title"
         onKeyDown={(event) => {

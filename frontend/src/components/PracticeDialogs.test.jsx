@@ -7,6 +7,17 @@ describe.each([
   ["Statistics", Statistics],
   ["Settings", Settings]
 ])("%s keyboard focus", (name, Panel) => {
+  it("keeps the dialog surface focusable outside the Tab order for Escape", () => {
+    const onClose = vi.fn();
+    render(<Panel onClose={onClose} />);
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.tabIndex).toBe(-1);
+    dialog.focus();
+    expect(document.activeElement).toBe(dialog);
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it("wraps in both directions and restores the opener", () => {
     render(<button>Open {name}</button>);
     const opener = screen.getByRole("button");

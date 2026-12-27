@@ -103,6 +103,7 @@ export default function Settings({ onClose }) {
           className="modal-shell max-w-5xl"
           ref={dialogRef}
           role="dialog"
+          tabIndex={-1}
           aria-modal="true"
           aria-labelledby="settings-title"
           onKeyDown={(event) => {
