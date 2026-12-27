@@ -202,7 +202,7 @@ export default function App({ routeView = "home" }) {
   useEffect(() => {
     // The lab can change the shared preference while practice stays open.
     const refreshTheme = (event) => {
-      if (event.key === THEME_STORAGE_KEY) useCubeStore.persist.rehydrate();
+      if (event.key === THEME_STORAGE_KEY) useCubeStore.getState().refreshTheme();
     };
     window.addEventListener("storage", refreshTheme);
     return () => window.removeEventListener("storage", refreshTheme);

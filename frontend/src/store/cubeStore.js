@@ -42,7 +42,9 @@ function getInitialDarkMode() {
 }
 
 export const useCubeStore = create(
-  immer(
+  // Theme has its own shared key. Use the setter outside persist so a theme
+  // change never writes a stale snapshot of moves or settings to cube-store.
+  immer((setTheme, getState, api) =>
     persist(
       (set, get) => ({
         // Cube state
@@ -156,7 +158,11 @@ export const useCubeStore = create(
         setConnectionStatus: (status) => set({ connectionStatus: status }),
         setChallengeMode: (enabled) => set({ challengeMode: enabled }),
 
-        toggleDarkMode: () => set((state) => ({ isDarkMode: !state.isDarkMode })),
+        toggleDarkMode: () => setTheme({ isDarkMode: !get().isDarkMode }),
+        refreshTheme: () => {
+          const theme = window.localStorage.getItem(THEME_STORAGE_KEY);
+          if (theme === "dark" || theme === "light") setTheme({ isDarkMode: theme === "dark" });
+        },
 
         setActiveMove: (move) => set({ activeMove: move, isAnimating: !!move }),
         setHintText: (text) => set({ hintText: text }),
@@ -242,7 +248,7 @@ export const useCubeStore = create(
           return merged;
         }
       }
-    )
+    )(setTheme, getState, api)
   )
 );
 
