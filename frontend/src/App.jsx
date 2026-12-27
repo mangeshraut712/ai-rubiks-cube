@@ -181,6 +181,16 @@ export default function App({ routeView = "home" }) {
   const [drill, setDrill] = useState(null);
   const [promptInput, setPromptInput] = useState("");
 
+  function openStatistics(event) {
+    event.currentTarget.focus({ preventScroll: true });
+    setShowStatistics(true);
+  }
+
+  function openSettings(event) {
+    event.currentTarget.focus({ preventScroll: true });
+    setShowSettings(true);
+  }
+
   const moveQueueRef = useRef([]);
   const moveAnimTimerRef = useRef(null);
 
@@ -592,8 +602,8 @@ export default function App({ routeView = "home" }) {
           drill={drill}
           onDrill={loadPractice}
           onTutorial={() => setShowTutorial(true)}
-          onStatistics={() => setShowStatistics(true)}
-          onSettings={() => setShowSettings(true)}
+          onStatistics={openStatistics}
+          onSettings={openSettings}
         />
       ) : (
         <main className="min-h-screen px-4 pb-10 pt-5 sm:px-6 lg:px-8">
@@ -637,7 +647,7 @@ export default function App({ routeView = "home" }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowStatistics(true)}
+                  onClick={openStatistics}
                   className="surface-chip"
                 >
                   <FiBarChart2 className="h-4 w-4" />
@@ -645,7 +655,7 @@ export default function App({ routeView = "home" }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowSettings(true)}
+                  onClick={openSettings}
                   className="surface-chip"
                 >
                   <FiSettings className="h-4 w-4" />
