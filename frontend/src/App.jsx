@@ -191,6 +191,7 @@ export default function App({ routeView = "home" }) {
     setShowSettings(true);
   }
 
+  const awaitingChallengeState = useRef(false);
   const manualSolveRef = useRef(false);
   const moveQueueRef = useRef([]);
   const moveAnimTimerRef = useRef(null);
@@ -261,7 +262,7 @@ export default function App({ routeView = "home" }) {
 
   const handleMove = useCallback(
     (move) => {
-      if (!move || autoSolving) {
+      if (!move || autoSolving || awaitingChallengeState.current) {
         return;
       }
 
@@ -395,6 +396,7 @@ export default function App({ routeView = "home" }) {
   });
 
   function resetSessionUiState() {
+    awaitingChallengeState.current = false;
     manualSolveRef.current = false;
     setConnectionStatus("connecting");
     setActiveMoveLocal("");
@@ -781,6 +783,7 @@ export default function App({ routeView = "home" }) {
                                 active={storeSessionActive}
                                 onStatusChange={(status) => {
                                   setConnectionStatus(status);
+                                  if (status === "disconnected" || status === "connecting") awaitingChallengeState.current = false;
                                   if (status === "disconnected" || status === "closing") {
                                     setAutoSolving(false);
                                   }
@@ -789,7 +792,14 @@ export default function App({ routeView = "home" }) {
                                 onTutorSpeakingChange={setIsTutorSpeaking}
                                 onTranscriptEntry={handleTranscriptEntry}
                                 onInstruction={enqueueMove}
-                                onCubeState={setCubeState}
+                                onCubeState={(state) => {
+                                  if (awaitingChallengeState.current) {
+                                    awaitingChallengeState.current = false;
+                                    loadCubeState(state);
+                                  } else {
+                                    setCubeState(state);
+                                  }
+                                }}
                                 onMoveHistory={setSessionMoveHistory}
                                 onHint={(hint) => {
                                   setHintTextLocal(hint);
@@ -799,6 +809,10 @@ export default function App({ routeView = "home" }) {
                                 onChallengeUpdate={(payload) => {
                                   setChallengeMessage(payload.message || "");
                                   if (payload.enabled) {
+                                    // The scramble arrives in the following cube_state_update.
+                                    awaitingChallengeState.current = true;
+                                    loadCubeState(useCubeStore.getState().cubeState);
+                                    manualSolveRef.current = false;
                                     setAutoSolving(false);
                                     setSessionMoveHistory([]);
                                     moveQueueRef.current = [];

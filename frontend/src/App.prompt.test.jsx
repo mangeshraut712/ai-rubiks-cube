@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import App from "./App";
 import { SESSION_PROMPTS } from "./content/appContent";
+import { applyMoveToState } from "./utils/cubeLogic";
 import { useCubeStore } from "./store/cubeStore";
 
 vi.mock("react-router-dom", async (original) => ({
@@ -352,3 +353,37 @@ it.each(["idle", "unsolved", "reset", "undo", "manual", "delayed", "automatic"])
     });
   }
 );
+
+it("starts a new undo and redo history only on a challenge scramble", async () => {
+  const { socket } = await connect();
+  const send = vi.spyOn(socket, "send");
+  const receive = (data) => act(async () => socket.onmessage({ data: JSON.stringify(data) }));
+  const press = (key, ctrlKey = false) => fireEvent.keyDown(window, { key, ctrlKey });
+  const state = () => useCubeStore.getState();
+  press("r");
+  const scrambled = applyMoveToState(state().cubeState, "L");
+  press("u");
+  press("z", true);
+  expect(state().redoStack).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: /Challenge mode/i }));
+  expect(send).toHaveBeenCalledWith(JSON.stringify({ type: "challenge_mode", enabled: true }));
+  await receive({ type: "challenge_update", enabled: true });
+  expect(state().moveHistory).toHaveLength(0);
+  expect(state().redoStack).toHaveLength(0);
+  send.mockClear();
+  press("b"); // The baseline has not arrived yet.
+  expect(send).not.toHaveBeenCalled();
+  await receive({ type: "cube_state_update", cubeState: scrambled });
+  send.mockClear();
+  press("z", true);
+  press("y", true);
+  expect(send).not.toHaveBeenCalled();
+  expect(state().cubeState).toEqual(scrambled);
+  expect(state().redoStack).toHaveLength(0);
+  press("f");
+  await receive({ type: "cube_state_update", cubeState: state().cubeState });
+  await receive({ type: "challenge_update", enabled: false });
+  press("z", true);
+  expect(state().cubeState).toEqual(scrambled);
+  expect(state().moveHistory).toHaveLength(0);
+});

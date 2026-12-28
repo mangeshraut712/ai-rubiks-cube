@@ -101,6 +101,10 @@ it.each(["reset", "scramble", "undo", "redo", "challenge", "rejected"])(
         });
       }
       vi.advanceTimersByTime(3600);
+      if (reason === "challenge") {
+        const history = messages.filter((m) => m.type === "move_history_update").at(-1);
+        expect(history.moveHistory).toEqual([]);
+      }
       const types = messages.map((m) => m.type);
       expect(types.includes("solve_complete")).toBe(rejected);
       expect(types.includes("solve_cancelled")).toBe(!rejected);

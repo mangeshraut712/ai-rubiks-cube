@@ -1061,6 +1061,8 @@ wss.on("connection", async (ws, req) => {
               ts: new Date().toISOString(),
               source: "system"
             });
+            attemptStart = sessionRecord.moveHistory.length;
+            sendMoveHistory();
 
             sendJson(ws, {
               type: "challenge_update",
