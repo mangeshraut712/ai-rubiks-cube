@@ -467,7 +467,7 @@ export default function App({ routeView = "home" }) {
         return [...prev, entry];
       });
 
-      if (entry.speaker === "cubey") {
+      if (entry.speaker === "cubey" && entry.kind !== "hint") {
         setLatestInstructionLocal(entry.text);
         setLatestInstruction(entry.text);
       }
@@ -958,6 +958,7 @@ export default function App({ routeView = "home" }) {
               >
                 <TutorOverlay
                   latestInstruction={latestInstruction}
+                  showHints={settings.showHints !== false}
                   hintText={hintText}
                   transcript={transcript}
                   connectionStatus={connectionStatus}

@@ -293,3 +293,28 @@ it("releases manual turns after cancelled playback without claiming success", as
   expect(useCubeStore.getState().moveHistory.map((entry) => entry.move)).toEqual(["U"]);
   expect((await download()).transcript).toEqual([]);
 });
+
+it("hides existing and incoming hints without losing the session record", async () => {
+  const { socket } = await connect();
+  const download = captureDownloads();
+  const receive = (type, text) => act(async () =>
+    socket.onmessage({ data: JSON.stringify({ type, text }) })
+  );
+  const showHints = (value) => act(() => useCubeStore.getState().updateSettings({ showHints: value }));
+  showHints(true);
+  await receive("text_response", "Keep practicing");
+  await receive("hint_response", "Check the white edge");
+  await screen.findByText("Hint surfaced");
+  showHints(false);
+  await waitFor(() => expect(screen.queryAllByText(/white edge/)).toHaveLength(0));
+  await receive("hint_response", "Now check the corner");
+  expect(screen.queryAllByText(/check the corner/)).toHaveLength(0);
+  expect(screen.queryByText("Hint surfaced")).toBeNull();
+  expect(screen.getAllByText("Keep practicing").length).toBeGreaterThan(0);
+  expect((await download()).transcript.map((row) => row.text)).toEqual([
+    "Keep practicing", "[Hint] Check the white edge", "[Hint] Now check the corner"
+  ]);
+  showHints(true);
+  await screen.findByText("Now check the corner");
+  await screen.findByText("[Hint] Check the white edge");
+});

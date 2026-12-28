@@ -73,6 +73,7 @@ function resolveStatus(connectionStatus, errorText, isLocalEnvironment) {
 export default function TutorOverlay({
   latestInstruction,
   hintText,
+  showHints = true,
   transcript,
   connectionStatus = "disconnected",
   errorText = "",
@@ -80,6 +81,7 @@ export default function TutorOverlay({
 }) {
   const scrollRef = useRef(null);
   const deferredTranscript = useDeferredValue(transcript);
+  const visibleTranscript = showHints ? deferredTranscript : deferredTranscript.filter((entry) => entry.kind !== "hint");
   const status = resolveStatus(connectionStatus, errorText, isLocalEnvironment);
 
   useEffect(() => {
@@ -88,7 +90,7 @@ export default function TutorOverlay({
     }
 
     scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [deferredTranscript]);
+  }, [deferredTranscript, showHints]);
 
   return (
     <aside className="surface-panel flex h-full min-h-[720px] flex-col p-5">
@@ -134,7 +136,7 @@ export default function TutorOverlay({
       </div>
 
       <AnimatePresence initial={false}>
-        {hintText ? (
+        {showHints && hintText ? (
           <motion.div
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -156,19 +158,19 @@ export default function TutorOverlay({
         </div>
         <span className="surface-chip text-xs">
           <FiMessageSquare className="h-4 w-4 text-[#EA4335]" />
-          {deferredTranscript.length} entries
+          {visibleTranscript.length} entries
         </span>
       </div>
 
       <div ref={scrollRef} className="mt-4 flex-1 space-y-3 overflow-y-auto pr-1">
-        {deferredTranscript.length === 0 ? (
+        {visibleTranscript.length === 0 ? (
           <div className="modal-card flex h-40 items-center justify-center px-5 text-center text-sm leading-7 text-slate-500 dark:text-slate-300">
             {status.empty}
           </div>
         ) : null}
 
         <AnimatePresence initial={false}>
-          {deferredTranscript.map((entry, index) => {
+          {visibleTranscript.map((entry, index) => {
             const isTutor = entry.speaker === "cubey";
 
             return (

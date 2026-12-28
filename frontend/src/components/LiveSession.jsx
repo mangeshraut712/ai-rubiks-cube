@@ -360,6 +360,7 @@ const LiveSession = forwardRef(function LiveSession(
             emitHint(message.text || "");
             emitTranscriptEntry({
               speaker: "cubey",
+              kind: "hint",
               text: `[Hint] ${message.text || ""}`,
               ts: new Date().toISOString()
             });
