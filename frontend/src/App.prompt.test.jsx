@@ -15,9 +15,10 @@ vi.mock("./components/CubeViewer.jsx", () => ({
 }));
 vi.mock("./hooks/useVoiceCommands", () => ({ useVoiceCommands: () => {} }));
 
+const stopCapture = vi.hoisted(() => vi.fn());
 vi.mock("./utils/webrtcHelpers", () => ({
   requestMediaStream: async () => ({ getTracks: () => [] }),
-  startPcmCapture: () => ({ stop: () => {} }),
+  startPcmCapture: () => ({ stop: stopCapture }),
   captureVideoFrame: () => null
 }));
 
@@ -485,4 +486,37 @@ it("discards pending tutor animations and immediately accepts a new turn after R
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("records only one session when Space follows End during media cleanup", async () => {
+  let release;
+  const pending = new Promise((resolve) => { release = resolve; });
+  stopCapture.mockReturnValueOnce(pending);
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  await connect();
+  clock.mockReturnValue(now + 15000);
+  const end = screen.getByRole("button", { name: /End live session/i });
+  fireEvent.click(end);
+  expect(end).toBeDisabled();
+  fireEvent.keyDown(window, { key: " " });
+  await act(async () => release());
+  await waitFor(() => expect(useCubeStore.getState().sessionActive).toBe(false));
+  expect(useCubeStore.getState().statistics).toMatchObject({ totalSessions: 1, totalTimeSeconds: 15 });
+});
+
+it("allows a retry without recording a session when media cleanup fails", async () => {
+  stopCapture.mockRejectedValueOnce(new Error("Device unavailable"));
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  await connect();
+  clock.mockReturnValue(now + 15000);
+  const end = screen.getByRole("button", { name: /End live session/i });
+  fireEvent.click(end);
+  await screen.findAllByText(/Could not finish closing/);
+  expect(end).toBeEnabled();
+  expect(useCubeStore.getState().statistics.totalSessions).toBe(0);
+  fireEvent.click(end);
+  await waitFor(() => expect(useCubeStore.getState().sessionActive).toBe(false));
+  expect(useCubeStore.getState().statistics.totalSessions).toBe(1);
 });

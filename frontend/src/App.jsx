@@ -193,6 +193,7 @@ export default function App({ routeView = "home" }) {
   }
 
   const awaitingChallengeState = useRef(false);
+  const endingSession = useRef(false);
   const manualSolveRef = useRef(false);
   const moveQueueRef = useRef([]);
   const moveAnimTimerRef = useRef(null);
@@ -451,12 +452,23 @@ export default function App({ routeView = "home" }) {
   }
 
   async function endSession() {
+    if (!storeSessionActive || endingSession.current) return;
+    endingSession.current = true;
+    setConnectionStatus("closing");
     const sessionDuration = startTimestamp ? Math.floor((Date.now() - startTimestamp) / 1000) : 0;
     const completedMoveCount = sessionMoveHistory.length;
     const solved = manualSolveRef.current &&
       sessionMoveHistory.at(-1)?.source === "user" && isSolved(cubeState);
 
-    await sessionRef.current?.endSession?.();
+    try {
+      await sessionRef.current?.endSession?.();
+    } catch {
+      setErrorText("Could not finish closing the session. Try ending it again.");
+      setConnectionStatus("disconnected");
+      return;
+    } finally {
+      endingSession.current = false;
+    }
     setSessionActive(false);
     setConnectionStatus("disconnected");
     setIsTutorSpeaking(false);
@@ -471,6 +483,7 @@ export default function App({ routeView = "home" }) {
   }
 
   async function retrySessionConnection() {
+    if (endingSession.current) return;
     setErrorText("");
     setConnectionStatus("connecting");
     await sessionRef.current?.retryConnection?.();
@@ -709,7 +722,7 @@ export default function App({ routeView = "home" }) {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <span>{errorText}</span>
                   {isLocalEnvironment ? (
-                    <button type="button" onClick={retrySessionConnection} className="surface-chip">
+                    <button type="button" onClick={retrySessionConnection} disabled={connectionStatus === "closing"} className="surface-chip">
                       <FiRefreshCw className="h-4 w-4" />
                       Retry backend
                     </button>
@@ -1012,8 +1025,8 @@ export default function App({ routeView = "home" }) {
                 </button>
               </div>
 
-              <button type="button" onClick={endSession} className="surface-button-danger">
-                End live session
+              <button type="button" onClick={endSession} disabled={connectionStatus === "closing"} className="surface-button-danger">
+                {connectionStatus === "closing" ? "Ending session…" : "End live session"}
               </button>
             </footer>
           </div>
