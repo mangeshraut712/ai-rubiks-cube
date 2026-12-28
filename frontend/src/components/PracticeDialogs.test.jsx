@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import Tutorial from "./Tutorial";
+import MultiplayerLobby from "./MultiplayerLobby";
 import Statistics from "./Statistics";
 import Settings from "./Settings";
 import { useDialogFocus } from "../hooks/useDialogFocus";
@@ -22,9 +24,11 @@ it("focuses the dialog when no close button is available", () => {
 });
 
 describe.each([
-  ["Statistics", Statistics],
-  ["Settings", Settings]
-])("%s keyboard focus", (name, Panel) => {
+  ["Tutorial", Tutorial, "Next"],
+  ["Multiplayer", MultiplayerLobby, /^Sync/],
+  ["Statistics", Statistics, "Reset local statistics"],
+  ["Settings", Settings, "Done"]
+])("%s keyboard focus", (name, Panel, lastControl) => {
   it("keeps the dialog surface focusable outside the Tab order for Escape", () => {
     const onClose = vi.fn();
     render(<Panel onClose={onClose} />);
@@ -49,7 +53,7 @@ describe.each([
       close.focus();
       fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
       const last = within(dialog).getByRole("button", {
-        name: name === "Statistics" ? "Reset local statistics" : "Done"
+        name: lastControl
       });
       expect(document.activeElement).toBe(last);
       fireEvent.keyDown(last, { key: "Tab" });

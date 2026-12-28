@@ -1,3 +1,4 @@
+import { useDialogFocus } from "../hooks/useDialogFocus";
 import { useCallback, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -125,6 +126,7 @@ const TUTORIAL_STEPS = [
 ];
 
 export default function Tutorial({ onClose, onComplete }) {
+  const dialogRef = useDialogFocus();
   const settings = useSettings();
   const updateSettings = useCubeStore((state) => state.updateSettings);
   const skipTutorial = useCubeStore((state) => state.skipTutorial);
@@ -179,6 +181,8 @@ export default function Tutorial({ onClose, onComplete }) {
           exit={{ opacity: 0, scale: 0.96, y: 18 }}
           transition={{ type: "spring", stiffness: 250, damping: 24 }}
           className="modal-shell max-w-6xl"
+          ref={dialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-labelledby="tutorial-title"
@@ -206,7 +210,6 @@ export default function Tutorial({ onClose, onComplete }) {
               onClick={handleSkip}
               className="modal-close"
               aria-label="Close tutorial"
-              autoFocus
             >
               <FiX className="h-5 w-5" />
             </button>
