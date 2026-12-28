@@ -478,6 +478,7 @@ export default function App({ routeView = "home" }) {
       return;
     } finally {
       endingSession.current = false;
+      setRestoringBoard(false);
     }
     setSessionActive(false);
     setConnectionStatus("disconnected");
@@ -588,7 +589,7 @@ export default function App({ routeView = "home" }) {
 
   function handlePromptSubmit(event) {
     event.preventDefault();
-    if (trimmedPrompt && !promptTooLong && sessionRef.current?.sendUserText(trimmedPrompt)) {
+    if (promptReady && trimmedPrompt && !promptTooLong && sessionRef.current?.sendUserText(trimmedPrompt)) {
       setPromptInput("");
     }
   }
@@ -602,6 +603,7 @@ export default function App({ routeView = "home" }) {
 
   const moveCount = sessionMoveHistory.length;
   const sessionReady = connectionStatus === "connected" || connectionStatus === "demo_mode";
+  const promptReady = sessionReady && !restoringBoard;
   const connectionLabel =
     connectionStatus === "demo_mode"
       ? "Demo live"
@@ -969,13 +971,18 @@ export default function App({ routeView = "home" }) {
                         <button
                           type="submit"
                           className="surface-button-primary"
-                          disabled={!sessionReady || promptTooLong}
+                          disabled={!promptReady || promptTooLong}
                         >
                           Send
                           <FiArrowRight className="h-4 w-4" />
                         </button>
                       </div>
 
+                      {sessionReady && restoringBoard && (
+                        <p role="status" className="text-sm text-slate-600 dark:text-slate-300">
+                          Waiting for the tutor. You can keep typing.
+                        </p>
+                      )}
                       {promptTooLong && (
                         <p id="prompt-limit" role="alert" className="text-sm text-rose-700">
                           Shorten your question to {MAX_USER_TEXT_CHARS} characters or fewer.
@@ -988,7 +995,7 @@ export default function App({ routeView = "home" }) {
                             key={prompt}
                             type="button"
                             onClick={() => sessionRef.current?.sendUserText(prompt)}
-                            disabled={!sessionReady}
+                            disabled={!promptReady}
                             className="surface-chip disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {prompt}

@@ -72,6 +72,13 @@ it("keeps a lab tab's theme when practice changes contrast", () => {
   }
 });
 
+// Avoid computing every button's accessible name on every session export.
+function sessionButton(label) {
+  const button = screen.getByText(label, { selector: "button" });
+  expect(button).toHaveAccessibleName(label);
+  return button;
+}
+
 async function connect({ ready = true, router, practice = [], initialBoard = !practice.length } = {}) {
   let socket;
   const sent = [];
@@ -100,7 +107,7 @@ async function connect({ ready = true, router, practice = [], initialBoard = !pr
     </MemoryRouter>
   ));
   for (const key of practice) fireEvent.keyDown(window, { key });
-  fireEvent.click(screen.getByRole("button", { name: "Start session" }));
+  fireEvent.click(sessionButton("Start session"));
   await waitFor(() => expect(socket?.onopen).toBeDefined());
   act(() => socket.onopen());
   if (ready) await act(async () =>
@@ -130,7 +137,7 @@ function captureDownloads() {
   });
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   return async () => {
-    fireEvent.click(screen.getByRole("button", { name: /Download session JSON/i }));
+    fireEvent.click(sessionButton("Download session JSON"));
     const reader = new FileReader();
     const json = await new Promise((resolve, reject) => {
       reader.onload = () => resolve(reader.result);
@@ -226,7 +233,13 @@ it("keeps a draft if the socket closes just before Send", async () => {
   send();
   expect(sent).toEqual([]);
   expect(input).toHaveValue("Next move?");
-  await reconnect();
+  const replacement = await reconnect();
+  send();
+  expect(sent).toEqual([]);
+  expect(input).toHaveValue("Next move?");
+  await act(async () => replacement.onmessage({ data: JSON.stringify({
+    type: "cube_state_update", cubeState: useCubeStore.getState().cubeState
+  }) }));
   expect(input).toHaveValue("Next move?");
   expect(sent).toEqual([]);
   send();
@@ -352,7 +365,7 @@ it.each(["idle", "unsolved", "reset", "undo", "manual", "delayed", "automatic"])
     if (ending === "reset") fireEvent.click(screen.getByRole("button", { name: /Reset cube/i }));
     if (ending === "undo") fireEvent.keyDown(window, { key: "z", ctrlKey: true });
     clock.mockReturnValue(now + 15000);
-    fireEvent.click(screen.getByRole("button", { name: /End live session/i }));
+    fireEvent.click(sessionButton("End live session"));
     await waitFor(() => expect(useCubeStore.getState().statistics.totalSessions).toBe(1));
     expect(useCubeStore.getState().statistics).toMatchObject({
       totalTimeSeconds: 15,
@@ -512,7 +525,7 @@ it("records only one session when Space follows End during media cleanup", async
   const clock = vi.spyOn(Date, "now").mockReturnValue(now);
   await connect();
   clock.mockReturnValue(now + 15000);
-  const end = screen.getByRole("button", { name: /End live session/i });
+  const end = sessionButton("End live session");
   fireEvent.click(end);
   expect(end).toBeDisabled();
   fireEvent.keyDown(window, { key: " " });
@@ -527,7 +540,7 @@ it("allows a retry without recording a session when media cleanup fails", async 
   const clock = vi.spyOn(Date, "now").mockReturnValue(now);
   await connect();
   clock.mockReturnValue(now + 15000);
-  const end = screen.getByRole("button", { name: /End live session/i });
+  const end = sessionButton("End live session");
   fireEvent.click(end);
   await screen.findAllByText(/Could not finish closing/);
   expect(end).toBeEnabled();
@@ -548,7 +561,7 @@ it("exports the elapsed time even when the display timer has not run", async () 
   expect((await download()).durationSeconds).toBe(59);
   clock.mockReturnValue(now + 60000);
   expect((await download()).durationSeconds).toBe(60);
-  fireEvent.click(screen.getByRole("button", { name: /End live session/i }));
+  fireEvent.click(sessionButton("End live session"));
   clock.mockReturnValue(now + 68000);
   expect((await download()).durationSeconds).toBe(60);
   await act(async () => finish());
@@ -568,7 +581,7 @@ it("keeps completed session moves separate from later practice and drills", asyn
   const record = await download();
   expect(record.moveHistory.map((m) => m.move)).toEqual(["R"]);
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: /End live session/i }));
+    fireEvent.click(sessionButton("End live session"));
   });
   expect(router.state.location.pathname).toBe("/");
   fireEvent.click(await screen.findByRole("button", { name: "F Front" }));
@@ -579,7 +592,7 @@ it("keeps completed session moves separate from later practice and drills", asyn
   fireEvent.click(screen.getByRole("button", { name: "Start drill" }));
   await act(async () => router.navigate("/part-1/live"));
   expect((await download()).moveHistory).toEqual(record.moveHistory);
-  fireEvent.click(screen.getByRole("button", { name: "Start session" }));
+  fireEvent.click(sessionButton("Start session"));
   expect((await download()).moveHistory).toEqual([]);
 });
 
@@ -743,4 +756,46 @@ it("waits for the first board even if the socket reports connected first", async
   fireEvent.keyDown(window, { key: "u" });
   expect(useCubeStore.getState().cubeState).toEqual(applyMoveToState(solved, "U"));
   expect(send).toHaveBeenCalledTimes(1);
+});
+
+it("allows practice turns after ending before the first board arrives", async () => {
+  const router = createMemoryRouter([
+    { path: "/", element: <App routeView="home" /> },
+    { path: "/part-1/live", element: <App routeView="live" /> }
+  ], { initialEntries: ["/part-1/live"] });
+  await connect({ router, initialBoard: false });
+  await act(async () => fireEvent.click(sessionButton("End live session")));
+  expect(router.state.location.pathname).toBe("/");
+  expect(useCubeStore.getState().sessionActive).toBe(false);
+  fireEvent.keyDown(window, { key: "f" });
+  expect(useCubeStore.getState().moveHistory.map((entry) => entry.move)).toEqual(["F"]);
+});
+
+it("releases turns when media cleanup fails before the first board", async () => {
+  await connect({ initialBoard: false });
+  stopCapture.mockImplementationOnce(() => { throw new Error("Capture stopped"); });
+  await act(async () => fireEvent.click(sessionButton("End live session")));
+  expect(useCubeStore.getState().sessionActive).toBe(true);
+  fireEvent.keyDown(window, { key: "u" });
+  expect(useCubeStore.getState().moveHistory.map((entry) => entry.move)).toEqual(["U"]);
+});
+
+it.each(["demo_mode", "connected"])("keeps a draft until the tutor is listening (%s)", async (status) => {
+  const { input, type, send, sent, socket } = await connect({ ready: false });
+  const receive = (data) => act(async () => socket.onmessage({ data: JSON.stringify(data) }));
+  type("Which face should I turn?");
+  send();
+  await receive({ type: "status", status });
+  const suggestion = screen.getByRole("button", { name: SESSION_PROMPTS[0] });
+  fireEvent.click(suggestion);
+  fireEvent.submit(input.form);
+  expect(sent).toEqual([]);
+  expect(input).toHaveValue("Which face should I turn?");
+  expect(suggestion).toBeDisabled();
+  await receive({ type: "cube_state_update", cubeState: useCubeStore.getState().cubeState });
+  expect(sent).toEqual([]);
+  expect(suggestion).toBeEnabled();
+  send();
+  expect(sent).toEqual(["Which face should I turn?"]);
+  expect(input).toHaveValue("");
 });

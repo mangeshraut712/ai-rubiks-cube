@@ -702,6 +702,8 @@ const LiveSession = forwardRef(function LiveSession(
     },
 
     sendUserText(text) {
+      // The socket can open before the tutor installs its message handler.
+      if (positionSocket.current !== wsRef.current) return false;
       const trimmed = String(text || "").trim();
       if (!trimmed || !sendJson({ type: "user_text", text: trimmed })) {
         return false;
