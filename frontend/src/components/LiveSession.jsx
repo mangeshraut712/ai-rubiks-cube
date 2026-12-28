@@ -675,7 +675,7 @@ const LiveSession = forwardRef(function LiveSession(
     },
 
     autoSolve() {
-      sendJson({ type: "auto_solve" });
+      return sendJson({ type: "auto_solve" });
     },
 
     async retryConnection() {

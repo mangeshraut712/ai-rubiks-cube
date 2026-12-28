@@ -251,3 +251,32 @@ it("exports distinct tutor directions in order while suppressing equivalent repe
     "Turn R", "Turn R′", "Turn R then U", "右へ", "左へ"
   ]);
 });
+
+it("keeps manual moves available before starting a session", async () => {
+  render(<MemoryRouter><App routeView="live" /></MemoryRouter>);
+  const solve = screen.getByRole("button", { name: /Auto solve/i });
+  fireEvent.keyDown(window, { key: "r" });
+  fireEvent.click(solve);
+  fireEvent.keyDown(window, { key: "u" });
+  expect(useCubeStore.getState().moveHistory.map((entry) => entry.move)).toEqual(["R", "U"]);
+  expect(solve.disabled).toBe(true);
+});
+
+it("locks manual moves only for an accepted solve on the current connection", async () => {
+  const { socket } = await connect();
+  const solve = screen.getByRole("button", { name: /Auto solve/i });
+  const send = vi.spyOn(socket, "send");
+  socket.readyState = 3;
+  fireEvent.click(solve);
+  fireEvent.keyDown(window, { key: "r" });
+  expect(useCubeStore.getState().moveHistory).toHaveLength(1);
+  socket.readyState = 1;
+  fireEvent.click(solve);
+  expect(send).toHaveBeenCalledWith(JSON.stringify({ type: "auto_solve" }));
+  expect(solve.disabled).toBe(true);
+  fireEvent.keyDown(window, { key: "u" });
+  expect(useCubeStore.getState().moveHistory).toHaveLength(1);
+  act(() => socket.onclose());
+  fireEvent.keyDown(window, { key: "f" });
+  expect(useCubeStore.getState().moveHistory.map((entry) => entry.move)).toEqual(["R", "F"]);
+});
