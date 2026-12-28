@@ -318,3 +318,37 @@ it("hides existing and incoming hints without losing the session record", async 
   await screen.findByText("Now check the corner");
   await screen.findByText("[Hint] Check the white edge");
 });
+
+it.each(["idle", "unsolved", "reset", "undo", "manual", "delayed", "automatic"])(
+  "records time but only credits a manual solve (%s)",
+  async (ending) => {
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    const { socket } = await connect();
+    const initial = useCubeStore.getState().cubeState;
+    const turn = (shiftKey = false) => fireEvent.keyDown(window, { key: "r", shiftKey });
+    if (ending !== "idle") turn();
+    const solved = ending === "manual" || ending === "delayed";
+    const intermediate = useCubeStore.getState().cubeState;
+    if (solved) turn(true);
+    if (ending === "delayed" || ending === "automatic") {
+      const receive = (data) => act(async () => socket.onmessage({ data: JSON.stringify(data) }));
+      await receive({ type: "cube_state_update", cubeState: intermediate });
+      await receive({ type: "cube_state_update", cubeState: initial });
+      await receive({ type: "move_history_update", moveHistory: [
+        { move: "R", source: "user" }, { move: "R'", source: solved ? "user" : "auto_solve" }
+      ] });
+    }
+    if (ending === "reset") fireEvent.click(screen.getByRole("button", { name: /Reset cube/i }));
+    if (ending === "undo") fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    clock.mockReturnValue(now + 15000);
+    fireEvent.click(screen.getByRole("button", { name: /End live session/i }));
+    await waitFor(() => expect(useCubeStore.getState().statistics.totalSessions).toBe(1));
+    expect(useCubeStore.getState().statistics).toMatchObject({
+      totalTimeSeconds: 15,
+      averageTime: 15,
+      solvedCubes: solved ? 1 : 0,
+      bestTime: solved ? 15 : null
+    });
+  }
+);

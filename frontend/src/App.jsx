@@ -26,7 +26,7 @@ import {
   QuickActionButton
 } from "./components/AppShellPrimitives.jsx";
 import Practice from "./components/Practice.jsx";
-import { prepareDrill } from "./utils/practice";
+import { isSolved, prepareDrill } from "./utils/practice";
 import CubeViewer from "./components/CubeViewer.jsx";
 import { SCRAMBLE_MOVES, SESSION_PROMPTS, VOICE_MOVE_COMMANDS } from "./content/appContent.js";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
@@ -191,6 +191,7 @@ export default function App({ routeView = "home" }) {
     setShowSettings(true);
   }
 
+  const manualSolveRef = useRef(false);
   const moveQueueRef = useRef([]);
   const moveAnimTimerRef = useRef(null);
 
@@ -200,6 +201,7 @@ export default function App({ routeView = "home" }) {
         return;
       }
 
+      manualSolveRef.current = false;
       sessionRef.current?.syncCubeState?.(nextState, reason);
     },
     [storeSessionActive]
@@ -268,6 +270,7 @@ export default function App({ routeView = "home" }) {
         setActiveMoveLocal(move);
         setActiveMove(move);
         applyMove(move, "user", cubeState);
+        manualSolveRef.current = !isSolved(cubeState) && isSolved(nextState);
         setCubeState(nextState);
         setSessionMoveHistory((prev) => [
           ...prev,
@@ -387,6 +390,7 @@ export default function App({ routeView = "home" }) {
   });
 
   function resetSessionUiState() {
+    manualSolveRef.current = false;
     setConnectionStatus("connecting");
     setActiveMoveLocal("");
     setMicLevel(0);
@@ -427,6 +431,8 @@ export default function App({ routeView = "home" }) {
   async function endSession() {
     const sessionDuration = startTimestamp ? Math.floor((Date.now() - startTimestamp) / 1000) : 0;
     const completedMoveCount = sessionMoveHistory.length;
+    const solved = manualSolveRef.current &&
+      sessionMoveHistory.at(-1)?.source === "user" && isSolved(cubeState);
 
     await sessionRef.current?.endSession?.();
     setSessionActive(false);
@@ -435,7 +441,7 @@ export default function App({ routeView = "home" }) {
     setPromptInput("");
 
     if (sessionDuration > 0) {
-      recordSessionComplete(sessionDuration, completedMoveCount);
+      recordSessionComplete(sessionDuration, completedMoveCount, solved);
     }
 
     navigate("/");
