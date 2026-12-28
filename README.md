@@ -85,7 +85,7 @@ What it does:
 - enables Auto solve during a connected session and restores manual turns if the connection closes
 - measures Accuracy against the next guided drill turn. Free play and turns made while off sequence are ungraded. Undo keeps the original attempt.
 - records session time for all completed sessions. Solve achievements and best time require finishing on a cube solved by a manual turn.
-- starts fresh undo, redo and move history when the tutor accepts a challenge scramble
+- starts fresh undo, redo and move history when the tutor accepts a challenge scramble. Reconnecting keeps the position and starts outside challenge mode.
 - keeps the last live move list available for JSON download while you practice in the same tab. Starting another session clears the list. Session averages include recorded zero-turn sessions
 - keeps distinct tutor turns in the session transcript and JSON download, including inverse moves and non-Latin instructions
 - starts a fresh move list for the live session export after Reset or Scramble while keeping the conversation intact

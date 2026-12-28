@@ -568,3 +568,55 @@ it("keeps completed session moves separate from later practice and drills", asyn
   fireEvent.click(screen.getByRole("button", { name: "Start session" }));
   expect((await download()).moveHistory).toEqual([]);
 });
+
+it("does not turn a disconnected challenge shortcut into a successful session export", async () => {
+  const { socket } = await connect();
+  const download = captureDownloads();
+  socket.close();
+  fireEvent.keyDown(window, { key: "C", shiftKey: true });
+  expect((await download()).challengeMode).toBe(false);
+  expect(screen.queryByRole("button", { name: /Challenge mode enabled/i })).toBeNull();
+});
+
+it("waits for the challenge response and starts a replacement connection outside the race", async () => {
+  const { socket, reconnect } = await connect();
+  const download = captureDownloads();
+  const send = vi.spyOn(socket, "send");
+  const challenge = () => screen.getByRole("button", { name: /Challenge mode/i });
+  fireEvent.click(challenge());
+  fireEvent.keyDown(window, { key: "C", shiftKey: true });
+  expect(send).toHaveBeenCalledTimes(1);
+  expect((await download()).challengeMode).toBe(false);
+  const receive = (data) => act(async () => socket.onmessage({ data: JSON.stringify(data) }));
+  await receive({ type: "challenge_update", enabled: true, message: "Race started" });
+  await receive({ type: "cube_state_update", cubeState: useCubeStore.getState().cubeState });
+  expect((await download()).challengeMode).toBe(true);
+  expect(challenge()).toHaveTextContent("Challenge mode enabled");
+  const replacement = await reconnect();
+  const nextSend = vi.spyOn(replacement, "send");
+  await act(async () => replacement.onmessage({ data: JSON.stringify({
+    type: "cube_state_update", cubeState: useCubeStore.getState().cubeState
+  }) }));
+  expect(screen.queryByText("Race started")).toBeNull();
+  expect((await download()).challengeMode).toBe(false);
+  fireEvent.click(challenge());
+  expect(nextSend).toHaveBeenLastCalledWith(JSON.stringify({ type: "challenge_mode", enabled: true }));
+});
+
+it("allows another challenge request when the first one goes unanswered", async () => {
+  const { socket } = await connect();
+  const send = vi.spyOn(socket, "send");
+  const challenge = screen.getByRole("button", { name: /Challenge mode/i });
+  vi.useFakeTimers();
+  try {
+    fireEvent.click(challenge);
+    expect(challenge).toBeDisabled();
+    act(() => vi.advanceTimersByTime(10000));
+    expect(challenge).toBeEnabled();
+    fireEvent.click(challenge);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenLastCalledWith(JSON.stringify({ type: "challenge_mode", enabled: true }));
+  } finally {
+    vi.useRealTimers();
+  }
+});

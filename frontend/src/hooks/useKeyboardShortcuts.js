@@ -183,7 +183,7 @@ export function useKeyboardShortcuts({
         case "c":
           if (event.shiftKey && !hasCommandModifier) {
             event.preventDefault();
-            onToggleChallenge?.();
+            if (!event.repeat) onToggleChallenge?.();
           }
           break;
 
