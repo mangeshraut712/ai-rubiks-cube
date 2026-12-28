@@ -68,6 +68,16 @@ describe("cube store statistics", () => {
     resetStore();
   });
 
+  it("keeps solve records separate from shorter unsolved sessions", () => {
+    const { recordSessionComplete } = useCubeStore.getState();
+    recordSessionComplete(30, 6, true);
+    recordSessionComplete(5, 1, false);
+    recordSessionComplete(20, 2, true);
+    expect(useCubeStore.getState().statistics).toMatchObject({
+      totalSessions: 3, totalTimeSeconds: 55, solvedCubes: 2, bestTime: 20
+    });
+  });
+
   it("averages completed session time without carrying forward rounding errors", () => {
     const durations = [...Array(5).fill(122), ...Array(8).fill(121), ...Array(3).fill(122)];
     for (const seconds of durations) {
@@ -77,7 +87,7 @@ describe("cube store statistics", () => {
     const { statistics } = useCubeStore.getState();
     expect(statistics.totalSessions).toBe(16);
     expect(statistics.totalTimeSeconds).toBe(1944);
-    expect(statistics.bestTime).toBe(121);
+    expect(statistics.bestTime).toBeNull();
     expect(statistics.averageTime).toBe(121.5);
   });
 });

@@ -170,12 +170,12 @@ export default function Statistics({ onClose }) {
             />
             <SummaryCard
               icon={FiClock}
-              title="Best time"
+              title="Best solve time"
               value={formatTime(statistics.bestTime)}
               subtitle={
                 statistics.averageTime
-                  ? `Average ${formatTime(statistics.averageTime)}`
-                  : "Average time appears after completed solves"
+                  ? `Average session ${formatTime(statistics.averageTime)}`
+                  : "Average time appears after completed sessions"
               }
               accent="#34A853"
               soft="rgba(52,168,83,0.14)"
