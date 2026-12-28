@@ -108,3 +108,18 @@ it("keeps a draft if the socket closes just before Send", async () => {
   expect(sent).toEqual(["Next move?"]);
   expect(input).toHaveValue("");
 });
+
+it.each(["practice", "live"])("returns focus to a pointer opener in %s", async (routeView) => {
+  render(
+    <MemoryRouter>
+      <App routeView={routeView} />
+    </MemoryRouter>
+  );
+  for (const name of ["Statistics", "Settings"]) {
+    const opener = screen.getByRole("button", { name });
+    // A click without a preceding focus event mirrors WebKit pointer activation.
+    fireEvent.click(opener);
+    fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
+    expect(document.activeElement).toBe(opener);
+  }
+});
