@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer";
 import { describe, expect, it } from "vitest";
 
-import { encodeBinaryEnvelope } from "./webrtcHelpers.js";
+import { captureVideoFrame, encodeBinaryEnvelope } from "./webrtcHelpers.js";
 
 // Mirrors decodeBinaryEnvelope in backend/src/server.js, the consumer of this frame.
 function decodeLikeBackend(arrayBuffer) {
@@ -40,4 +40,19 @@ describe("encodeBinaryEnvelope", () => {
     expect(decoded.header).toEqual(header);
     expect(decoded.payload).toEqual([9]);
   });
+});
+
+it("sends the first frame of each stream even when the scene is unchanged", () => {
+  const video = { videoWidth: 1, videoHeight: 1, srcObject: {} };
+  const canvas = {
+    getContext: () => ({
+      drawImage() {},
+      getImageData: () => ({ data: [90, 90, 90, 255] })
+    }),
+    toDataURL: () => "data:image/jpeg;base64,fixture"
+  };
+  expect(captureVideoFrame(video, canvas)).toBe("fixture");
+  expect(captureVideoFrame(video, canvas)).toBeNull();
+  video.srcObject = {};
+  expect(captureVideoFrame(video, canvas)).toBe("fixture");
 });

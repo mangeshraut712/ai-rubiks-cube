@@ -51,13 +51,13 @@ export async function requestMediaStream() {
 }
 
 // Frame comparison for motion detection - avoids sending duplicate frames
-let lastFrameHash = null;
+const lastFrameByStream = new WeakMap();
 
 /**
  * Simple frame difference detection using average color
  * Returns true if frame is significantly different from last frame
  */
-function isFrameDifferent(canvasEl, threshold = 0.02) {
+function isFrameDifferent(canvasEl, source, threshold = 0.02) {
   const ctx = canvasEl.getContext("2d", { willReadFrequently: true });
   const imageData = ctx.getImageData(0, 0, canvasEl.width, canvasEl.height);
   const data = imageData.data;
@@ -72,14 +72,9 @@ function isFrameDifferent(canvasEl, threshold = 0.02) {
 
   const avg = sum / count / 255;
 
-  if (lastFrameHash === null) {
-    lastFrameHash = avg;
-    return true;
-  }
-
-  const diff = Math.abs(avg - lastFrameHash);
-  lastFrameHash = avg;
-  return diff > threshold;
+  const previous = lastFrameByStream.get(source);
+  lastFrameByStream.set(source, avg);
+  return previous === undefined || Math.abs(avg - previous) > threshold;
 }
 
 /**
@@ -121,7 +116,7 @@ export function captureVideoFrame(videoEl, canvasEl, quality = 0.7, checkMotion 
   ctx.drawImage(videoEl, 0, 0, width, height);
 
   // Skip frame if not enough motion (for bandwidth savings)
-  if (checkMotion && !isFrameDifferent(canvasEl)) {
+  if (checkMotion && !isFrameDifferent(canvasEl, videoEl.srcObject ?? videoEl)) {
     return null;
   }
 

@@ -1,14 +1,14 @@
 import { createRef } from "react";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { requestMediaStream, startPcmCapture } from "../utils/webrtcHelpers";
+import { captureVideoFrame, requestMediaStream, startPcmCapture } from "../utils/webrtcHelpers";
 import LiveSession from "./LiveSession";
 
 vi.mock("../utils/webrtcHelpers", async (importOriginal) => ({
   encodeBinaryEnvelope: (await importOriginal()).encodeBinaryEnvelope,
   requestMediaStream: vi.fn(async () => { throw new Error("No camera in fixture"); }),
   startPcmCapture: vi.fn(() => ({ stop: vi.fn() })),
-  captureVideoFrame: () => null
+  captureVideoFrame: vi.fn(() => null)
 }));
 
 afterEach(() => {
@@ -142,4 +142,31 @@ it.each(["resolve", "reject"])("ignores a retired audio resume that will %s", as
     await pending;
   });
   expect(error).not.toHaveBeenCalled();
+});
+
+it("never uses a retired camera frame when retrying with no camera", async () => {
+  requestMediaStream.mockResolvedValueOnce({ getTracks: () => [] });
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+  captureVideoFrame.mockReturnValueOnce("first-stream");
+  const { ref, sockets, error } = await start();
+  act(() => {
+    sockets[0].onopen();
+    vi.advanceTimersByTime(250);
+    ref.current.requestHint();
+  });
+  expect(sockets[0].send).toHaveBeenLastCalledWith(JSON.stringify({
+    type: "hint_request", frame: "first-stream"
+  }));
+  await act(async () => { await ref.current.retryConnection(); });
+  act(() => {
+    sockets[1].onopen();
+    ref.current.requestHint();
+  });
+  expect(sockets[1].send).not.toHaveBeenCalled();
+  expect(error).toHaveBeenLastCalledWith("No video frame available yet for hint.");
+  for (const status of ["demo_mode", "connected"]) {
+    await act(async () => sockets[1].onmessage({ data: JSON.stringify({ type: "status", status }) }));
+  }
+  act(() => ref.current.requestHint());
+  expect(sockets[1].send).toHaveBeenCalledWith(JSON.stringify({ type: "hint_request" }));
 });
