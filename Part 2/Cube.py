@@ -51,7 +51,9 @@ class Cube:
         if perm:
             new_state = ''.join(self.state[i] for i in perm)
             return Cube(new_state)
-        return self
+        if len(move) == 2 and move[1] == "2" and move[0] in MOVES:
+            return self.apply_move(move[0]).apply_move(move[0])
+        raise ValueError(f"Unsupported move {move!r}. Use U R F D L B with optional ' or 2.")
 
     def apply_moves(self, moves: List[str]) -> 'Cube':
         """Apply sequence of moves."""

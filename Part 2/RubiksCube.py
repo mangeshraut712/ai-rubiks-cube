@@ -24,25 +24,26 @@ def main():
 
     command = sys.argv[1].lower()
 
-    if command == 'bfs':
-        # Solve with BFS
+    if command in ("bfs", "ids"):
         if len(sys.argv) < 3:
-            print("Usage: python RubiksCube.py bfs \"U R F'\"")
-            return
+            print(f'Usage: python RubiksCube.py {command} "U2 R F"', file=sys.stderr)
+            return 2
 
-        moves_str = sys.argv[2]
-        moves = moves_str.split()
-
-        cube = Cube()
-        scrambled = cube.apply_moves(moves)
+        moves_str = " ".join(sys.argv[2:])
+        try:
+            scrambled = Cube().apply_moves(moves_str.split())
+        except ValueError as error:
+            print(error, file=sys.stderr)
+            return 2
 
         print(f"Initial scramble: {moves_str}")
         print(f"Scrambled state: {scrambled.state}")
         print(scrambled.display())
 
-        print("Solving with BFS...")
+        solve = bfs_solve if command == "bfs" else ids_solve
+        print(f"Solving with {command.upper()}...")
         start = time.time()
-        solution, nodes = bfs_solve(scrambled.state)
+        solution, nodes = solve(scrambled.state)
         elapsed = time.time() - start
 
         if solution is not None:
@@ -54,36 +55,6 @@ def main():
             # Verify
             solved = scrambled.apply_moves(solution)
             print(f"Verified: {solved.is_solved()}")
-        else:
-            print("No solution found!")
-
-    elif command == 'ids':
-        # Solve with IDS
-        if len(sys.argv) < 3:
-            print("Usage: python RubiksCube.py ids \"U R F'\"")
-            return
-
-        moves_str = sys.argv[2]
-        moves = moves_str.split()
-
-        cube = Cube()
-        scrambled = cube.apply_moves(moves)
-
-        print(f"Initial scramble: {moves_str}")
-        print(f"Scrambled state: {scrambled.state}")
-        print(scrambled.display())
-
-        print("Solving with IDS...")
-        start = time.time()
-        solution, nodes = ids_solve(scrambled.state)
-        elapsed = time.time() - start
-
-        if solution is not None:
-            print(f"\nSolution: {' '.join(solution)}")
-            print(f"Moves: {len(solution)}")
-            print(f"Nodes explored: {nodes:,}")
-            print(f"Time: {elapsed:.3f}s")
-            print(f"Verified: {scrambled.apply_moves(solution).is_solved()}")
         else:
             print("No solution found!")
 
