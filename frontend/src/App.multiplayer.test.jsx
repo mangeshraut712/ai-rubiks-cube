@@ -27,12 +27,13 @@ vi.mock("./hooks/useMultiplayer", () => ({
 afterEach(() => {
   cleanup();
   delete room.peerState;
+  delete room.room;
   useCubeStore.setState(useCubeStore.getInitialState());
 });
 
 it("starts both players on the transmitted scramble and keeps the channel mounted", async () => {
   Object.assign(room, {
-    localId: "local", latency: 0, isConnected: true, connectionState: "connected", connect: vi.fn(), disconnect: vi.fn(),
+    localId: "local", latency: 0, isConnected: true, connectionState: "connected", connect: vi.fn((id) => { room.room = { id, isHost: true }; }), disconnect: vi.fn(),
     sendGameState: vi.fn().mockReturnValueOnce(false).mockReturnValue(true)
   });
   const app = <MemoryRouter><App routeView="multiplayer" /></MemoryRouter>;
@@ -52,6 +53,7 @@ it("starts both players on the transmitted scramble and keeps the channel mounte
   host.unmount();
   expect(room.disconnect).toHaveBeenCalledTimes(1);
   room.disconnect.mockClear();
+  delete room.room;
   useCubeStore.setState(useCubeStore.getInitialState());
   room.peerState = { type: "game-start", config: { mode: "race", scramble: Array(20).fill("Q") } };
   const guest = render(app);
@@ -84,7 +86,7 @@ it("syncs a match scramble before the active coach processes the first move", as
   vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
   Object.assign(room, {
     localId: "local", latency: 0, isConnected: true, connectionState: "connected",
-    connect: vi.fn(), disconnect: vi.fn(), sendGameState: vi.fn().mockReturnValue(true)
+    connect: vi.fn((id) => { room.room = { id, isHost: true }; }), disconnect: vi.fn(), sendGameState: vi.fn().mockReturnValue(true)
   });
   useCubeStore.getState().setSessionActive(true);
   render(<MemoryRouter><App routeView="multiplayer" /></MemoryRouter>);
