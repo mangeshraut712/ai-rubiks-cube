@@ -108,6 +108,11 @@ Main files:
 
 ### Part 2: Cubey Core 2x2 Lab
 
+For the Python solver, run `python3 "Part 2/RubiksCube.py" bfs "U2 R F'"` or
+replace `bfs` with `ids`. Use uppercase U, R, F, D, L or B, optionally followed
+by a prime or 2. A half turn counts as two quarter turns. Use `""` for an
+already solved cube. Invalid moves stop the command before search.
+
 What it does:
 
 - exposes the 2x2 cube engine directly
