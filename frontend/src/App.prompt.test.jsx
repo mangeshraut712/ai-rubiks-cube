@@ -448,20 +448,26 @@ it("restores the current position once when a replacement socket sends its fresh
   expect(state().cubeState).toEqual(turned);
   expect(state().moveHistory).toEqual(history);
   expect(send).toHaveBeenCalledWith(JSON.stringify({
-    type: "cube_state_sync", cubeState: turned, reason: "reconnect"
+    type: "cube_state_sync", cubeState: turned, reason: "reconnect", revision: 1
   }));
   await snapshot(next, turned);
   fireEvent.keyDown(window, { key: "u" });
-  expect(send).toHaveBeenLastCalledWith(JSON.stringify({ type: "move_applied", move: "U" }));
+  expect(send).toHaveBeenLastCalledWith(JSON.stringify({ type: "move_applied", move: "U", revision: 2 }));
   const moved = applyMoveToState(turned, "U");
   expect(state().cubeState).toEqual(moved);
   await snapshot(next, moved);
-  const historyUpdate = (moveHistory) => act(async () => next.onmessage({
-    data: JSON.stringify({ type: "move_history_update", moveHistory })
+  const historyUpdate = (moveHistory, revision) => act(async () => next.onmessage({
+    data: JSON.stringify({ type: "move_history_update", moveHistory, revision })
   }));
   await historyUpdate([{ move: "U", source: "user" }]);
   expect(screen.getAllByText("2 moves").length).toBeGreaterThan(0);
   expect(send).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByRole("button", { name: /Reset cube/i }));
+  fireEvent.keyDown(window, { key: "f" });
+  await historyUpdate([], 3);
+  await historyUpdate([{ move: "F", source: "user" }], 4);
+  const download = captureDownloads();
+  expect((await download()).moveHistory.map((entry) => entry.move)).toEqual(["F"]);
   await historyUpdate([]);
   expect(screen.getAllByText("0 moves").length).toBeGreaterThan(0);
 });
@@ -479,6 +485,10 @@ it("discards pending tutor animations and immediately accepts a new turn after R
     await instruct("U");
     expect(viewer.dataset.turn).toBe("R");
     fireEvent.click(reset);
+    expect(viewer.dataset.turn).toBe("");
+    await act(async () => socket.onmessage({
+      data: JSON.stringify({ type: "move_instruction", move: "L", revision: 1 })
+    }));
     expect(viewer.dataset.turn).toBe("");
     await instruct("F");
     expect(viewer.dataset.turn).toBe("F");
@@ -647,7 +657,7 @@ it.each([
     await snapshot(next, turned);
     click();
     expect(send.mock.calls.map(([raw]) => JSON.parse(raw))).toEqual([
-      { type: "cube_state_sync", cubeState: turned, reason: "reconnect" }, request
+      { type: "cube_state_sync", cubeState: turned, reason: "reconnect", revision: 1 }, request
     ]);
   }
 );
@@ -664,4 +674,28 @@ it("exports one tutor explanation per preview alongside the structured solution"
   expect((await download()).transcript.map((entry) => entry.text)).toEqual([
     text, "The cube is already solved! 🎉"
   ]);
+});
+
+it("keeps later turns and their undo position when an earlier reply arrives late", async () => {
+  const { socket } = await connect();
+  const state = useCubeStore.getState;
+  const receive = (data) => act(async () => socket.onmessage({ data: JSON.stringify(data) }));
+  const solved = state().cubeState;
+  await receive({ type: "cube_state_update", cubeState: solved });
+  const sent = vi.spyOn(socket, "send");
+  const turn = (key) => fireEvent.keyDown(window, { key });
+  const r = applyMoveToState(solved, "R");
+  const ru = applyMoveToState(r, "U");
+  turn("r");
+  turn("u");
+  const first = JSON.parse(sent.mock.calls[0][0]);
+  await receive({ type: "move_instruction", source: "user", move: "R" });
+  await receive({ type: "cube_state_update", cubeState: r, revision: first.revision });
+  await receive({ type: "move_history_update", moveHistory: [{ move: "R", source: "user" }], revision: first.revision });
+  expect(state().cubeState).toEqual(ru);
+  expect(screen.getAllByText("2 moves").length).toBeGreaterThan(0);
+  turn("f");
+  expect(state().cubeState).toEqual(applyMoveToState(ru, "F"));
+  fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+  expect(state().cubeState).toEqual(ru);
 });

@@ -99,8 +99,8 @@ it("syncs a match scramble before the active coach processes the first move", as
   const position = scramble.reduce(applyMoveToState, createSolvedCubeState());
   fireEvent.keyDown(window, { key: "r" });
   expect(sent.slice(-2)).toEqual([
-    { type: "cube_state_sync", cubeState: position, reason: "scramble" },
-    { type: "move_applied", move: "R" }
+    { type: "cube_state_sync", revision: 1, cubeState: position, reason: "scramble" },
+    { type: "move_applied", revision: 2, move: "R" }
   ]);
   const cubeState = applyMoveToState(sent.at(-2).cubeState, "R");
   await act(async () => socket.onmessage({ data: JSON.stringify({ type: "cube_state_update", cubeState }) }));

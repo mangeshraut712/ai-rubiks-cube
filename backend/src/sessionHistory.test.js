@@ -53,14 +53,17 @@ it.each(["reset", "scramble", "undo", "redo", "manual"])(
     const history = () => messages.filter((m) => m.type === "move_history_update")
       .at(-1).moveHistory.map((entry) => entry.move);
 
-    await send({ type: "move_applied", move: "R" });
+    await send({ type: "move_applied", move: "R", revision: 1 });
+    expect(messages.slice(-2).map((m) => m.revision)).toEqual([1, 1]);
     expect(history()).toEqual(["R"]);
     expect(messages.find((m) => m.type === "move_instruction"))
       .toMatchObject({ move: "R", source: "user" });
     const cube = new CubeState();
     if (reason === "scramble") cube.applyMove("F D");
-    await send({ type: "cube_state_sync", reason, cubeState: cube.getSnapshot() });
+    await send({ type: "cube_state_sync", reason, cubeState: cube.getSnapshot(), revision: 2 });
+    expect(messages.at(-1).revision).toBe(2);
     const startsAttempt = reason === "reset" || reason === "scramble";
+    if (startsAttempt) expect(messages.at(-2).revision).toBe(2);
     expect(history()).toEqual(startsAttempt ? [] : ["R"]);
     await send({ type: "move_applied", move: "U" });
     expect(history()).toEqual(startsAttempt ? ["U"] : ["R", "U"]);
@@ -92,7 +95,7 @@ it.each(["reset", "scramble", "undo", "redo", "challenge", "rejected"])(
       await connect(ws, { socket: { remoteAddress: "127.0.0.1" } });
       const [receive] = ws.listeners("message");
       const send = (message) => receive(JSON.stringify(message), false);
-      await send({ type: "move_applied", move: "R" });
+      await send({ type: "move_applied", move: "R", revision: 7 });
       await send({ type: "auto_solve" });
       vi.advanceTimersByTime(reason === "undo" ? 1900 : 500);
       const cube = new CubeState();
@@ -112,6 +115,10 @@ it.each(["reset", "scramble", "undo", "redo", "challenge", "rejected"])(
       if (reason === "challenge") {
         const history = messages.filter((m) => m.type === "move_history_update").at(-1);
         expect(history.moveHistory).toEqual([]);
+      }
+      if (rejected || reason === "undo") {
+        const step = messages.findIndex((m) => m.autoSolve);
+        expect(messages.slice(step, step + 3).map((m) => m.revision)).toEqual([7, 7, 7]);
       }
       const types = messages.map((m) => m.type);
       expect(types.includes("solve_complete")).toBe(rejected);
@@ -144,6 +151,8 @@ it.each(["demo", "solver failure", "playback failure", "missed step", "manual tu
     let fault;
     try {
       vi.advanceTimersByTime(250);
+      const step = messages.findIndex((m) => m.type === "move_instruction");
+      expect(messages.slice(step, step + 3).map((m) => m.revision)).toEqual([0, 0, 0]);
       expect(messages.filter((m) => m.type === "move_instruction").map((m) => m.move)).toEqual(["R"]);
       if (scenario === "solver failure") fault = vi.spyOn(CubeState.prototype, "toFaceString").mockImplementationOnce(fail);
       await send({ type: "auto_solve" });
