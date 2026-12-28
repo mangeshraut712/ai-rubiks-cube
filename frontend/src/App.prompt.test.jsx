@@ -114,6 +114,40 @@ async function connect({ ready = true } = {}) {
   return { input, type, send, sent, socket, reconnect, hints };
 }
 
+function captureDownloads() {
+  const create = vi.fn(() => "blob:session");
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL = create;
+    static revokeObjectURL() {}
+  });
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  return async () => {
+    fireEvent.click(screen.getByRole("button", { name: /Download session JSON/i }));
+    const reader = new FileReader();
+    const json = await new Promise((resolve, reject) => {
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsText(create.mock.calls.at(-1)[0]);
+    });
+    return JSON.parse(json);
+  };
+}
+
+it("exports only current session turns even when practice has a history", async () => {
+  useCubeStore.getState().applyMove("R", "user");
+  useCubeStore.getState().applyMove("R", "user");
+  const { socket } = await connect();
+  const download = captureDownloads();
+  expect((await download()).moveHistory).toEqual([]);
+  expect(screen.getAllByText("0 moves").length).toBeGreaterThan(0);
+  for (const moveHistory of [[{ move: "U" }], []]) {
+    await act(async () => socket.onmessage({
+      data: JSON.stringify({ type: "move_history_update", moveHistory })
+    }));
+    expect((await download()).moveHistory).toEqual(moveHistory);
+  }
+});
+
 it("requests a camera-free hint only on the socket that announced demo mode", async () => {
   const { socket, reconnect, hints } = await connect({ ready: false });
   const ask = () => fireEvent.click(screen.getByRole("button", { name: /Request a hint/i }));
@@ -209,23 +243,11 @@ it.each(["practice", "live"])("returns focus to a pointer opener in %s", async (
 
 it("exports distinct tutor directions in order while suppressing equivalent repeats", async () => {
   const { socket } = await connect();
-  const create = vi.fn(() => "blob:session");
-  vi.stubGlobal("URL", class extends URL {
-    static createObjectURL = create;
-    static revokeObjectURL() {}
-  });
-  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  const download = captureDownloads();
   for (const text of ["Turn R", "Turn R′", "Turn R’", "Turn R then U", "右へ", "左へ", "左へ"]) {
     await act(async () => socket.onmessage({ data: JSON.stringify({ type: "text_response", text }) }));
   }
-  fireEvent.click(screen.getByRole("button", { name: /Download session JSON/i }));
-  const reader = new FileReader();
-  const json = await new Promise((resolve, reject) => {
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsText(create.mock.calls[0][0]);
-  });
-  expect(JSON.parse(json).transcript.map((entry) => entry.text)).toEqual([
+  expect((await download()).transcript.map((entry) => entry.text)).toEqual([
     "Turn R", "Turn R′", "Turn R then U", "右へ", "左へ"
   ]);
 });
