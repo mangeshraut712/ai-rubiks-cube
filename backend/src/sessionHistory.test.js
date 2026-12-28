@@ -50,6 +50,8 @@ it.each(["reset", "scramble", "undo", "redo", "manual"])(
 
     await send({ type: "move_applied", move: "R" });
     expect(history()).toEqual(["R"]);
+    expect(messages.find((m) => m.type === "move_instruction"))
+      .toMatchObject({ move: "R", source: "user" });
     const cube = new CubeState();
     if (reason === "scramble") cube.applyMove("F D");
     await send({ type: "cube_state_sync", reason, cubeState: cube.getSnapshot() });
