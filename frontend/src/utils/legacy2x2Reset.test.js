@@ -21,6 +21,10 @@ describe("legacy 2x2 Reset", () => {
       window.document.addEventListener("DOMContentLoaded", resolve, { once: true })
     );
     for (const script of ["cube-core.js", "solver.js", "a-star-solver.js", "app.js"]) {
+      if (script === "solver.js") {
+        const core = window.CubeCore2x2;
+        window.CubeCore2x2 = { ...core, applyMove: vi.fn(core.applyMove) };
+      }
       window.eval(readAsset(script));
     }
     await ready;
@@ -42,6 +46,27 @@ describe("legacy 2x2 Reset", () => {
     expect(document.getElementById("status").textContent).toContain("Reset complete");
     expect(document.getElementById("stateDisplay").textContent).toBe(CubeCore2x2.SOLVED_STATE);
     expect(progressClosed).toBe(true);
+  });
+
+  it.each(["first progress", "mid-search"])("stops IDA* work on Reset at %s", async (when) => {
+    const { document, CubeCore2x2 } = window;
+    for (const move of "URFDL") document.querySelector(`[data-move="${move}"]`).click();
+    document.getElementById("algorithm").value = "ids";
+    CubeCore2x2.applyMove.mockClear();
+    document.getElementById("solveBtn").click();
+    expect(document.getElementById("status").textContent).toContain("IDA*");
+    if (when === "mid-search") {
+      for (let step = 0; step < 12 && CubeCore2x2.applyMove.mock.calls.length < 4000; step++) {
+        await vi.advanceTimersToNextTimerAsync();
+      }
+      expect(CubeCore2x2.applyMove.mock.calls.length).toBeGreaterThanOrEqual(4000);
+      expect(CubeCore2x2.applyMove.mock.calls.length).toBeLessThan(8200);
+    }
+    document.getElementById("resetBtn").click();
+    CubeCore2x2.applyMove.mockClear();
+    await vi.runAllTimersAsync();
+    expect(CubeCore2x2.applyMove.mock.calls.length).toBe(0);
+    expect(document.getElementById("status").textContent).toContain("Reset complete");
   });
 
   it("prevents queued solution moves from changing a reset cube", async () => {

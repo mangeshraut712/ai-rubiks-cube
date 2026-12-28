@@ -114,6 +114,13 @@ describe("legacy 2x2 cube core", () => {
     expect(applySequence(scrambledState, result.solution)).toBe(cubeCore.SOLVED_STATE);
   });
 
+  it("resumes IDA* across multiple yields when Reset is not pressed", async () => {
+    const state = applySequence(cubeCore.SOLVED_STATE, [..."URFDL"]);
+    const result = await legacySolver.solveIDS(state, () => {}, () => false);
+    expect(result.nodesExplored).toBeGreaterThan(8192);
+    expect(applySequence(state, result.solution)).toBe(cubeCore.SOLVED_STATE);
+  });
+
   it("solves a half turn, which needs two quarter turns on the same face", async () => {
     const scrambledState = applySequence(cubeCore.SOLVED_STATE, ["U", "U"]);
     const bfs = await legacySolver.solveBFS(scrambledState);

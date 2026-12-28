@@ -299,7 +299,7 @@ async function doSolve() {
     } else if (algo === "astar") {
       result = await solveAStar(state, reportProgress);
     } else {
-      result = await solveIDS(state, reportProgress);
+      result = await solveIDS(state, reportProgress, () => generation !== resetGeneration);
     }
     if (generation !== resetGeneration) return;
 
