@@ -1,3 +1,4 @@
+import { transcriptKey } from "./transcript.js";
 import { EventEmitter } from "events";
 import { GoogleGenAI, Modality } from "@google/genai";
 
@@ -418,15 +419,6 @@ export class GeminiLiveClient {
     return cleaned;
   }
 
-  #normalizeText(text) {
-    return String(text || "")
-      .toLowerCase()
-      .replace(/[‘’]/g, "'")
-      .replace(/[^a-z0-9\s']/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-  }
-
   #handleServerMessage(message) {
     const serverContent = message?.serverContent;
     if (!serverContent) {
@@ -481,22 +473,11 @@ export class GeminiLiveClient {
       serverContent.turnCompleteReason || serverContent.turn_complete_reason || "";
     if (turnComplete) {
       const finalText = this.#sanitizeText(this.pendingTranscript || this.pendingPartText || "");
-      const normalizedFinalText = this.#normalizeText(finalText);
-
-      // Check if this text is substantially different from last delivered.
-      // Use substring containment check to catch partial repeats.
-      // Nothing has been delivered yet on the first turn: every string contains "", so the
-      // containment checks must be skipped or the first turn (and every later one) is dropped.
-      const hasPrevious = Boolean(this.lastDeliveredNormalized);
-      const isDuplicate =
-        hasPrevious &&
-        normalizedFinalText &&
-        (normalizedFinalText === this.lastDeliveredNormalized ||
-          this.lastDeliveredNormalized.includes(normalizedFinalText) ||
-          normalizedFinalText.includes(this.lastDeliveredNormalized));
-
+      const normalizedFinalText = transcriptKey(finalText);
       const canEmitText =
-        turnCompleteReason !== "NEED_MORE_INPUT" && normalizedFinalText.length >= 3 && !isDuplicate;
+        turnCompleteReason !== "NEED_MORE_INPUT" &&
+        /[\p{L}\p{N}]/u.test(normalizedFinalText) &&
+        normalizedFinalText !== this.lastDeliveredNormalized;
 
       if (canEmitText) {
         this.emitter.emit("text", finalText);

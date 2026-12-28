@@ -48,10 +48,11 @@ const TutorOverlay = lazy(() => import("./components/TutorOverlay.jsx"));
 // Match UserTextMessageSchema in backend/src/server.js.
 const MAX_USER_TEXT_CHARS = 1200;
 
+// Compare complete turns. A suffix can change the direction or add another move.
 function normalizeTranscriptText(text) {
   return String(text || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9\s']/g, " ")
+    .normalize("NFC")
+    .replace(/[‘’′]/g, "'")
     .replace(/\s+/g, " ")
     .trim();
 }

@@ -21,7 +21,7 @@ export function parseMoveFromTutorText(text) {
     `(?<![\\p{L}\\p{N}_])(?:'(${sequence})'|‘\\s*(${sequence})\\s*’)(?![\\p{L}\\p{N}_])`,
     "giu"
   );
-  const notation = text.replace(quotedMoves, (_, straight, curly) => `"${straight ?? curly}"`);
+  const notation = text.replace(/′/g, "'").replace(quotedMoves, (_, straight, curly) => `"${straight ?? curly}"`);
 
   const pattern = new RegExp(
     `(?<!['’])\\b(${FACE})(?:\\s*(2|'|’|prime|counter[- ]?clockwise|double|twice|clockwise))?(?![A-Za-z0-9]|-[A-Za-z]{2})`,

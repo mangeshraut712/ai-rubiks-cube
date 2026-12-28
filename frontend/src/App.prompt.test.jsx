@@ -206,3 +206,26 @@ it.each(["practice", "live"])("returns focus to a pointer opener in %s", async (
     expect(document.activeElement).toBe(opener);
   }
 });
+
+it("exports distinct tutor directions in order while suppressing equivalent repeats", async () => {
+  const { socket } = await connect();
+  const create = vi.fn(() => "blob:session");
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL = create;
+    static revokeObjectURL() {}
+  });
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  for (const text of ["Turn R", "Turn R′", "Turn R’", "Turn R then U", "右へ", "左へ", "左へ"]) {
+    await act(async () => socket.onmessage({ data: JSON.stringify({ type: "text_response", text }) }));
+  }
+  fireEvent.click(screen.getByRole("button", { name: /Download session JSON/i }));
+  const reader = new FileReader();
+  const json = await new Promise((resolve, reject) => {
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsText(create.mock.calls[0][0]);
+  });
+  expect(JSON.parse(json).transcript.map((entry) => entry.text)).toEqual([
+    "Turn R", "Turn R′", "Turn R then U", "右へ", "左へ"
+  ]);
+});

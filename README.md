@@ -80,6 +80,7 @@ What it does:
 
 - streams webcam frames and mic input to the live tutoring session
 - keeps tutor responses on the same stage as the cube
+- keeps distinct tutor turns in the session transcript and JSON download, including inverse moves and non-Latin instructions
 - starts a fresh move list for the live session export after Reset or Scramble while keeping the conversation intact
 - supports hints, auto-solve, challenge mode, and multiplayer
 - exposes runtime health and connection metadata to the frontend
