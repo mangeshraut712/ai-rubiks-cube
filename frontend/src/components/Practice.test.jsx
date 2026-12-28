@@ -21,6 +21,56 @@ describe("3×3 practice", () => {
     render(<RouterProvider router={router} />);
   });
 
+  it("plays one short click per enabled turn and leaves muted turns silent", () => {
+    const close = vi.fn().mockResolvedValue();
+    const start = vi.fn();
+    const samples = new Float32Array(960);
+    const original = window.AudioContext;
+    const create = vi.fn();
+    window.AudioContext = class {
+      constructor() { create(); }
+      sampleRate = 48000;
+      state = "running";
+      createBuffer() { return { getChannelData: () => samples }; }
+      createBufferSource() { return { connect: vi.fn(), start }; }
+      close = close;
+    };
+    try {
+      const toggle = (soundEnabled) => act(() => useCubeStore.getState().updateSettings({ soundEnabled }));
+      toggle(false);
+      click("R Right");
+      expect(create).not.toHaveBeenCalled();
+      toggle(true);
+      click("R Right");
+      expect(start).toHaveBeenCalledTimes(1);
+      expect(samples.some((value) => value !== 0)).toBe(true);
+      click("F Front");
+      expect(create).toHaveBeenCalledTimes(1);
+      toggle(false);
+      click("F Front");
+      expect(start).toHaveBeenCalledTimes(2);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(useCubeStore.getState().moveHistory).toHaveLength(4);
+    } finally {
+      window.AudioContext = original;
+    }
+  });
+
+  it("still turns the cube when the device refuses audio", () => {
+    const original = window.AudioContext;
+    window.AudioContext = class {
+      constructor() { throw new Error("Audio unavailable"); }
+      createBuffer() {}
+    };
+    try {
+      const before = cube();
+      click("R Right");
+      expect(cube()).toEqual(applyMovesToState(before, ["R"]));
+    } finally {
+      window.AudioContext = original;
+    }
+  });
+
   it("grades only turns with a current drill target and keeps incorrect attempts after undo", async () => {
     click("R Right");
     click("Start drill");
