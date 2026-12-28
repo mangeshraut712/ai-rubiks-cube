@@ -26,6 +26,18 @@ describe("Statistics time formatting", () => {
     expect(screen.getAllByText("2:00").length).toBeGreaterThan(0);
   });
 
+  it.each([[6009, "0:59"], [6010, "1:00"]])(
+    "rounds %i seconds across 101 sessions once in both displays",
+    (total, expected) => {
+      const store = useCubeStore.getState();
+      store.updateStatistics({ totalSessions: 100, totalTimeSeconds: total - 60 });
+      store.recordSessionComplete(60, 0);
+      render(<Statistics onClose={() => {}} />);
+      expect(screen.getByText("Average session time").parentElement).toHaveTextContent(expected);
+      expect(screen.getByText("Average session " + expected)).toBeInTheDocument();
+    }
+  );
+
   it("excludes legacy totals and practice turns from completed session averages", () => {
     const view = render(<Statistics onClose={() => {}} />);
     expect(screen.getByText("No recorded session move counts")).toBeTruthy();
