@@ -272,6 +272,7 @@ export default function App({ routeView = "home" }) {
         animateMove(moveQueueRef.current.shift());
       } else {
         setActiveMoveLocal("");
+        setActiveMove("");
       }
     }, settings.animationSpeed || 420);
   }, [setActiveMove, settings.animationSpeed]);
@@ -316,45 +317,53 @@ export default function App({ routeView = "home" }) {
     ]
   );
 
+  const clearTurnPlayback = useCallback(() => {
+    clearTimeout(moveAnimTimerRef.current);
+    moveAnimTimerRef.current = null;
+    moveQueueRef.current = [];
+    setActiveMoveLocal("");
+    setActiveMove("");
+  }, [setActiveMove]);
+
   const handleUndo = useCallback(() => {
     const move = undoMove();
     if (move?.stateBefore) {
-      setActiveMoveLocal("");
+      clearTurnPlayback();
       setCubeState(move.stateBefore);
       syncSessionCubeState(move.stateBefore, "undo");
       if (showLiveWorkspace) toast.success("Undo");
     }
-  }, [setCubeState, syncSessionCubeState, undoMove, showLiveWorkspace]);
+  }, [clearTurnPlayback, setCubeState, syncSessionCubeState, undoMove, showLiveWorkspace]);
 
   const handleRedo = useCallback(() => {
     const move = redoMove();
     if (move) {
-      setActiveMoveLocal("");
+      clearTurnPlayback();
       const nextState = applyMoveToState(move.stateBefore ?? cubeState, move.move);
       setCubeState(nextState);
       syncSessionCubeState(nextState, "redo");
       if (showLiveWorkspace) toast.success("Redo");
     }
-  }, [cubeState, redoMove, setCubeState, syncSessionCubeState, showLiveWorkspace]);
+  }, [clearTurnPlayback, cubeState, redoMove, setCubeState, syncSessionCubeState, showLiveWorkspace]);
 
   const loadPractice = useCallback(
     (nextDrill) => {
-      setActiveMoveLocal("");
+      clearTurnPlayback();
       setDrill(nextDrill);
       loadCubeState(prepareDrill(nextDrill));
       setSessionMoveHistory([]);
     },
-    [loadCubeState]
+    [clearTurnPlayback, loadCubeState]
   );
 
   const startScramble = useCallback(({ scramble }) => {
-    setActiveMoveLocal("");
+    clearTurnPlayback();
     setDrill(null);
     const currentState = applyScrambleToState(createSolvedCubeState(), scramble);
     loadCubeState(currentState);
     setSessionMoveHistory([]);
     syncSessionCubeState(currentState, "scramble");
-  }, [loadCubeState, syncSessionCubeState]);
+  }, [clearTurnPlayback, loadCubeState, syncSessionCubeState]);
 
   const handleScramble = useCallback(() => {
     const scramble = Array.from(
@@ -366,13 +375,13 @@ export default function App({ routeView = "home" }) {
   }, [startScramble, showLiveWorkspace]);
 
   const handleReset = useCallback(() => {
-    setActiveMoveLocal("");
+    clearTurnPlayback();
     setDrill(null);
     resetCube();
     setSessionMoveHistory([]);
     syncSessionCubeState(createSolvedCubeState(), "reset");
     if (showLiveWorkspace) toast.success("Cube reset");
-  }, [resetCube, syncSessionCubeState, showLiveWorkspace]);
+  }, [clearTurnPlayback, resetCube, syncSessionCubeState, showLiveWorkspace]);
 
   useKeyboardShortcuts({
     onMove: handleMove,
@@ -411,7 +420,7 @@ export default function App({ routeView = "home" }) {
     awaitingChallengeState.current = false;
     manualSolveRef.current = false;
     setConnectionStatus("connecting");
-    setActiveMoveLocal("");
+    clearTurnPlayback();
     setMicLevel(0);
     setIsTutorSpeaking(false);
     setIsThinking(false);
@@ -428,12 +437,6 @@ export default function App({ routeView = "home" }) {
     setStartTimestamp(Date.now());
     setAutoSolving(false);
     setSessionMoveHistory([]);
-    moveQueueRef.current = [];
-
-    if (moveAnimTimerRef.current) {
-      clearTimeout(moveAnimTimerRef.current);
-      moveAnimTimerRef.current = null;
-    }
   }
 
   function startSession() {
@@ -815,17 +818,13 @@ export default function App({ routeView = "home" }) {
                                     manualSolveRef.current = false;
                                     setAutoSolving(false);
                                     setSessionMoveHistory([]);
-                                    moveQueueRef.current = [];
+                                    clearTurnPlayback();
                                   }
                                 }}
                                 onError={setErrorText}
                                 onSolveCancelled={() => {
                                   setAutoSolving(false);
-                                  moveQueueRef.current = [];
-                                  clearTimeout(moveAnimTimerRef.current);
-                                  moveAnimTimerRef.current = null;
-                                  setActiveMoveLocal("");
-                                  setActiveMove("");
+                                  clearTurnPlayback();
                                 }}
                                 onSolveComplete={() => setAutoSolving(false)}
                               />
