@@ -140,7 +140,6 @@ export default function App({ routeView = "home" }) {
 
   const {
     cubeState,
-    moveHistory,
     sessionActive: storeSessionActive,
     isDarkMode,
     settings,
@@ -427,7 +426,7 @@ export default function App({ routeView = "home" }) {
 
   async function endSession() {
     const sessionDuration = startTimestamp ? Math.floor((Date.now() - startTimestamp) / 1000) : 0;
-    const completedMoveCount = sessionMoveHistory.length || moveHistory.length;
+    const completedMoveCount = sessionMoveHistory.length;
 
     await sessionRef.current?.endSession?.();
     setSessionActive(false);
@@ -508,12 +507,11 @@ export default function App({ routeView = "home" }) {
   }
 
   function downloadSessionRecord() {
-    const exportMoveHistory = sessionMoveHistory.length ? sessionMoveHistory : moveHistory;
     const payload = {
       name: "Gemini Rubik's Tutor Session",
       generatedAt: new Date().toISOString(),
       durationSeconds: timerSeconds,
-      moveHistory: exportMoveHistory,
+      moveHistory: sessionMoveHistory,
       challengeMode,
       transcript
     };
@@ -553,7 +551,7 @@ export default function App({ routeView = "home" }) {
     }
   }
 
-  const moveCount = sessionMoveHistory.length || moveHistory.length;
+  const moveCount = sessionMoveHistory.length;
   const sessionReady = connectionStatus === "connected" || connectionStatus === "demo_mode";
   const connectionLabel =
     connectionStatus === "demo_mode"

@@ -77,7 +77,9 @@ export default function Statistics({ onClose }) {
 
   const totalSessions = statistics.totalSessions;
   const avgMovesPerSession =
-    totalSessions > 0 ? Math.round(statistics.totalMoves / totalSessions) : 0;
+    statistics.countedSessions > 0
+      ? Math.round(statistics.completedSessionMoves / statistics.countedSessions)
+      : null;
   const avgTimePerSession =
     totalSessions > 0 ? Math.round(statistics.totalTimeSeconds / totalSessions) : 0;
 
@@ -97,6 +99,8 @@ export default function Statistics({ onClose }) {
 
     updateStatistics({
       totalSessions: 0,
+      countedSessions: 0,
+      completedSessionMoves: 0,
       totalMoves: 0,
       totalTimeSeconds: 0,
       solvedCubes: 0,
@@ -180,7 +184,11 @@ export default function Statistics({ onClose }) {
               icon={FiActivity}
               title="Total moves"
               value={statistics.totalMoves.toLocaleString()}
-              subtitle={`${avgMovesPerSession} average moves per session`}
+              subtitle={
+                avgMovesPerSession === null
+                  ? "No recorded session move counts"
+                  : `${avgMovesPerSession} average ${avgMovesPerSession === 1 ? "move" : "moves"} per session`
+              }
               accent="#FBBC05"
               soft="rgba(251,188,5,0.18)"
             />
@@ -264,7 +272,7 @@ export default function Statistics({ onClose }) {
                   <div className="flex items-center justify-between gap-3 rounded-[20px] bg-white/60 px-4 py-3 dark:bg-white/5">
                     <span>Average moves</span>
                     <span className="font-semibold text-slate-900 dark:text-white">
-                      {avgMovesPerSession}
+                      {avgMovesPerSession ?? "—"}
                     </span>
                   </div>
                 </div>

@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
 import Statistics from "./Statistics";
 import { useCubeStore } from "../store/cubeStore";
 
@@ -22,5 +22,28 @@ describe("Statistics time formatting", () => {
     render(<Statistics onClose={() => {}} />);
     expect(screen.queryAllByText("1:60")).toHaveLength(0);
     expect(screen.getAllByText("2:00").length).toBeGreaterThan(0);
+  });
+
+  it("excludes legacy totals and practice turns from completed session averages", () => {
+    const view = render(<Statistics onClose={() => {}} />);
+    expect(screen.getByText("No recorded session move counts")).toBeTruthy();
+    view.unmount();
+    const store = useCubeStore.getState();
+    store.recordSessionComplete(15, 2);
+    for (let i = 0; i < 3; i++) store.applyMove("R", "user");
+    const updated = render(<Statistics onClose={() => {}} />);
+    expect(screen.getByText("2 average moves per session")).toBeTruthy();
+    updated.unmount();
+    store.recordSessionComplete(10, 0);
+    render(<Statistics onClose={() => {}} />);
+    expect(screen.getByText("1 average move per session")).toBeTruthy();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    try {
+      fireEvent.click(screen.getByRole("button", { name: /Reset local statistics/ }));
+      expect(screen.getByText("No recorded session move counts")).toBeTruthy();
+      expect(useCubeStore.getState().statistics.completedSessionMoves).toBe(0);
+    } finally {
+      confirm.mockRestore();
+    }
   });
 });

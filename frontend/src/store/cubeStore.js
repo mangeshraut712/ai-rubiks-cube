@@ -123,6 +123,8 @@ export const useCubeStore = create(
         // Statistics
         statistics: {
           totalSessions: 0,
+          countedSessions: 0,
+          completedSessionMoves: 0,
           totalMoves: 0,
           totalTimeSeconds: 0,
           solvedCubes: 0,
@@ -229,9 +231,15 @@ export const useCubeStore = create(
             Object.assign(state.statistics, stats);
           }),
 
-        recordSessionComplete: (timeSeconds) =>
+        recordSessionComplete: (timeSeconds, moveCount) =>
           set((state) => {
             state.statistics.totalSessions++;
+            // Older saved sessions have no separate move count.
+            if (Number.isSafeInteger(moveCount) && moveCount >= 0) {
+              const stats = state.statistics;
+              stats.countedSessions = (stats.countedSessions ?? 0) + 1;
+              stats.completedSessionMoves = (stats.completedSessionMoves ?? 0) + moveCount;
+            }
             state.statistics.totalTimeSeconds += timeSeconds;
             state.statistics.solvedCubes++;
 
