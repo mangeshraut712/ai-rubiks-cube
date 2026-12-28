@@ -1,3 +1,4 @@
+import { useDialogFocus } from "../hooks/useDialogFocus";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -71,6 +72,7 @@ function ShortcutCard({ title, rows }) {
 }
 
 export default function Settings({ onClose }) {
+  const dialogRef = useDialogFocus();
   const settings = useSettings();
   const updateSettings = useCubeStore((state) => state.updateSettings);
   const toggleDarkMode = useCubeStore((state) => state.toggleDarkMode);
@@ -99,7 +101,9 @@ export default function Settings({ onClose }) {
           exit={{ opacity: 0, scale: 0.96, y: 18 }}
           transition={{ type: "spring", stiffness: 250, damping: 24 }}
           className="modal-shell max-w-5xl"
+          ref={dialogRef}
           role="dialog"
+          tabIndex={-1}
           aria-modal="true"
           aria-labelledby="settings-title"
           onKeyDown={(event) => {
@@ -126,7 +130,6 @@ export default function Settings({ onClose }) {
               onClick={onClose}
               className="modal-close"
               aria-label="Close settings"
-              autoFocus
             >
               <FiX className="h-5 w-5" />
             </button>

@@ -35,7 +35,7 @@ import { useCubeStore } from "./store/cubeStore";
 import { createSolvedCubeState } from "./utils/cubeColors";
 import { applyMoveToState, applyScrambleToState } from "./utils/cubeLogic";
 import { FALLBACK_RUNTIME_INFO } from "./utils/runtimeApi.js";
-import { syncDocumentTheme } from "./utils/theme.js";
+import { syncDocumentTheme, THEME_STORAGE_KEY } from "./utils/theme.js";
 
 const LiveSession = lazy(() => import("./components/LiveSession.jsx"));
 const MultiplayerLobby = lazy(() => import("./components/MultiplayerLobby.jsx"));
@@ -181,6 +181,16 @@ export default function App({ routeView = "home" }) {
   const [drill, setDrill] = useState(null);
   const [promptInput, setPromptInput] = useState("");
 
+  function openStatistics(event) {
+    event.currentTarget.focus({ preventScroll: true });
+    setShowStatistics(true);
+  }
+
+  function openSettings(event) {
+    event.currentTarget.focus({ preventScroll: true });
+    setShowSettings(true);
+  }
+
   const moveQueueRef = useRef([]);
   const moveAnimTimerRef = useRef(null);
 
@@ -198,6 +208,15 @@ export default function App({ routeView = "home" }) {
   useEffect(() => {
     setShowMultiplayer(routeView === "multiplayer");
   }, [routeView]);
+
+  useEffect(() => {
+    // The lab can change the shared preference while practice stays open.
+    const refreshTheme = (event) => {
+      if (event.key === THEME_STORAGE_KEY) useCubeStore.getState().refreshTheme();
+    };
+    window.addEventListener("storage", refreshTheme);
+    return () => window.removeEventListener("storage", refreshTheme);
+  }, []);
 
   useEffect(() => {
     syncDocumentTheme(isDarkMode ? "dark" : "light", settings.highContrast);
@@ -592,8 +611,8 @@ export default function App({ routeView = "home" }) {
           drill={drill}
           onDrill={loadPractice}
           onTutorial={() => setShowTutorial(true)}
-          onStatistics={() => setShowStatistics(true)}
-          onSettings={() => setShowSettings(true)}
+          onStatistics={openStatistics}
+          onSettings={openSettings}
         />
       ) : (
         <main className="min-h-screen px-4 pb-10 pt-5 sm:px-6 lg:px-8">
@@ -637,7 +656,7 @@ export default function App({ routeView = "home" }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowStatistics(true)}
+                  onClick={openStatistics}
                   className="surface-chip"
                 >
                   <FiBarChart2 className="h-4 w-4" />
@@ -645,7 +664,7 @@ export default function App({ routeView = "home" }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowSettings(true)}
+                  onClick={openSettings}
                   className="surface-chip"
                 >
                   <FiSettings className="h-4 w-4" />

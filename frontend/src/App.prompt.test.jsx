@@ -25,6 +25,49 @@ afterEach(() => {
   useCubeStore.setState(useCubeStore.getInitialState());
 });
 
+it("changes theme without replacing another tab's moves or importing its history", () => {
+  useCubeStore.setState({ isDarkMode: false });
+  const view = render(<MemoryRouter><App routeView="practice" /></MemoryRouter>);
+  const saved = JSON.parse(localStorage.getItem("cube-store"));
+  const localMoves = useCubeStore.getState().statistics.totalMoves;
+  saved.state.statistics.totalMoves = localMoves + 2;
+  localStorage.setItem("cube-store", JSON.stringify(saved));
+  try {
+    fireEvent.click(screen.getByRole("button", { name: "Dark mode" }));
+    expect(localStorage.getItem("cube-store")).toBe(JSON.stringify(saved));
+    localStorage.setItem("cubey-theme", "light");
+    act(() => window.dispatchEvent(new StorageEvent("storage", {
+      key: "cubey-theme", newValue: "light"
+    })));
+    expect(useCubeStore.getState().statistics.totalMoves).toBe(localMoves);
+    expect(document.documentElement.dataset.theme).toBe("light");
+  } finally {
+    view.unmount();
+    localStorage.removeItem("cubey-theme");
+  }
+});
+
+it("keeps a lab tab's theme when practice changes contrast", () => {
+  useCubeStore.setState({ isDarkMode: false });
+  const view = render(<MemoryRouter><App routeView="practice" /></MemoryRouter>);
+  try {
+    localStorage.removeItem("cube-store");
+    localStorage.setItem("cubey-theme", "dark");
+    act(() => window.dispatchEvent(new StorageEvent("storage", {
+      key: "cubey-theme", newValue: "dark"
+    })));
+    expect(localStorage.getItem("cube-store")).toBeNull();
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    act(() => useCubeStore.getState().updateSettings({ highContrast: true }));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(localStorage.getItem("cubey-theme")).toBe("dark");
+  } finally {
+    view.unmount();
+    localStorage.removeItem("cubey-theme");
+    document.documentElement.classList.remove("dark", "high-contrast");
+  }
+});
+
 async function connect({ ready = true } = {}) {
   let socket;
   const sent = [];
@@ -147,4 +190,19 @@ it("keeps a draft if the socket closes just before Send", async () => {
   send();
   expect(sent).toEqual(["Next move?"]);
   expect(input).toHaveValue("");
+});
+
+it.each(["practice", "live"])("returns focus to a pointer opener in %s", async (routeView) => {
+  render(
+    <MemoryRouter>
+      <App routeView={routeView} />
+    </MemoryRouter>
+  );
+  for (const name of ["Statistics", "Settings"]) {
+    const opener = screen.getByRole("button", { name });
+    // A click without a preceding focus event mirrors WebKit pointer activation.
+    fireEvent.click(opener);
+    fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
+    expect(document.activeElement).toBe(opener);
+  }
 });
