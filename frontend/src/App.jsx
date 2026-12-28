@@ -35,7 +35,7 @@ import { useCubeStore } from "./store/cubeStore";
 import { createSolvedCubeState } from "./utils/cubeColors";
 import { applyMoveToState, applyScrambleToState } from "./utils/cubeLogic";
 import { FALLBACK_RUNTIME_INFO } from "./utils/runtimeApi.js";
-import { syncDocumentTheme } from "./utils/theme.js";
+import { syncDocumentTheme, THEME_STORAGE_KEY } from "./utils/theme.js";
 
 const LiveSession = lazy(() => import("./components/LiveSession.jsx"));
 const MultiplayerLobby = lazy(() => import("./components/MultiplayerLobby.jsx"));
@@ -208,6 +208,15 @@ export default function App({ routeView = "home" }) {
   useEffect(() => {
     setShowMultiplayer(routeView === "multiplayer");
   }, [routeView]);
+
+  useEffect(() => {
+    // The lab can change the shared preference while practice stays open.
+    const refreshTheme = (event) => {
+      if (event.key === THEME_STORAGE_KEY) useCubeStore.getState().refreshTheme();
+    };
+    window.addEventListener("storage", refreshTheme);
+    return () => window.removeEventListener("storage", refreshTheme);
+  }, []);
 
   useEffect(() => {
     syncDocumentTheme(isDarkMode ? "dark" : "light", settings.highContrast);

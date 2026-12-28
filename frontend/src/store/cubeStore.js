@@ -5,6 +5,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
+import { THEME_STORAGE_KEY } from "../utils/theme";
 import { createSolvedCubeState } from "../utils/cubeColors";
 
 
@@ -30,6 +31,15 @@ function createSafeStorage() {
       memory.delete(name);
     }
   };
+}
+
+function readSharedTheme() {
+  try {
+    return window.localStorage.getItem(THEME_STORAGE_KEY);
+  } catch {
+    // Retain the current preference until storage becomes available again.
+    return null;
+  }
 }
 
 function getInitialDarkMode() {
@@ -88,7 +98,9 @@ function syncPracticeTabs(initialize) {
 }
 
 export const useCubeStore = create(
-  immer(
+  // Theme has its own shared key. Use the setter outside persist so a theme
+  // change never writes a stale snapshot of moves or settings to cube-store.
+  immer((setTheme, getState, api) =>
     persist(
       syncPracticeTabs((set, get) => ({
         // Cube state
@@ -202,8 +214,11 @@ export const useCubeStore = create(
         setConnectionStatus: (status) => set({ connectionStatus: status }),
         setChallengeMode: (enabled) => set({ challengeMode: enabled }),
 
-        // Capture the choice shown by this tab before set refreshes shared fields.
-        toggleDarkMode: () => set({ isDarkMode: !get().isDarkMode }),
+        toggleDarkMode: () => setTheme({ isDarkMode: !get().isDarkMode }),
+        refreshTheme: () => {
+          const theme = readSharedTheme();
+          if (theme === "dark" || theme === "light") setTheme({ isDarkMode: theme === "dark" });
+        },
 
         setActiveMove: (move) => set({ activeMove: move, isAnimating: !!move }),
         setHintText: (text) => set({ hintText: text }),
@@ -274,9 +289,16 @@ export const useCubeStore = create(
           isDarkMode: state.isDarkMode,
           settings: state.settings,
           tutorialCompleted: state.tutorialCompleted
-        })
+        }),
+        merge: (persisted, current) => {
+          const merged = { ...current, ...persisted };
+          // Both lab and practice use this key for first paint in index.html.
+          const theme = readSharedTheme();
+          if (theme === "dark" || theme === "light") merged.isDarkMode = theme === "dark";
+          return merged;
+        }
       }
-    )
+    )(setTheme, getState, api)
   )
 );
 
