@@ -225,7 +225,9 @@ export function useMultiplayer() {
         // Handle connection state changes
         pc.onconnectionstatechange = () => {
           console.log("[Multiplayer] Connection state:", pc.connectionState);
-          updateConnectionState(pc.connectionState);
+          // The transport can connect before gameData is writable.
+          if (pc.connectionState !== "connected") updateConnectionState(pc.connectionState);
+          else if (dataChannelRef.current?.readyState === "open") updateConnectionState("connected");
         };
 
         // Handle data channel (for host)
@@ -281,7 +283,8 @@ export function useMultiplayer() {
       };
 
       dataChannel.onclose = () => {
-        console.log("[Multiplayer] Data channel closed");
+        if (dataChannelRef.current !== dataChannel) return;
+        updateConnectionState("disconnected");
         stopPingInterval();
       };
 
@@ -336,8 +339,13 @@ export function useMultiplayer() {
    */
   const sendData = useCallback((data) => {
     if (dataChannelRef.current?.readyState === "open") {
-      dataChannelRef.current.send(JSON.stringify(data));
-      return true;
+      try {
+        dataChannelRef.current.send(JSON.stringify(data));
+        return true;
+      } catch {
+        setError("Could not send game data");
+        return false;
+      }
     }
     return false;
   }, []);

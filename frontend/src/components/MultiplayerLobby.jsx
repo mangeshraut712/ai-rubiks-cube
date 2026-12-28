@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useLayoutEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   FiAlertCircle,
@@ -13,6 +13,7 @@ import {
   FiX,
   FiZap
 } from "react-icons/fi";
+import { SCRAMBLE_MOVES } from "../content/appContent";
 import { useMultiplayer } from "../hooks/useMultiplayer";
 
 const GAME_MODES = [
@@ -43,8 +44,7 @@ const GAME_MODES = [
 ];
 
 function generateScramble() {
-  const moves = ["U", "U'", "D", "D'", "L", "L'", "R", "R'", "F", "F'", "B", "B'"];
-  return Array.from({ length: 20 }, () => moves[Math.floor(Math.random() * moves.length)]);
+  return Array.from({ length: 20 }, () => SCRAMBLE_MOVES[Math.floor(Math.random() * SCRAMBLE_MOVES.length)]);
 }
 
 function resolveStatus(connectionState, error) {
@@ -86,9 +86,11 @@ export default function MultiplayerLobby({ onClose, onStartGame }) {
   const [roomId, setRoomId] = useState("");
   const [isHost, setIsHost] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [match, setMatch] = useState(null);
   const [gameMode, setGameMode] = useState("race");
 
   const {
+    peerState,
     connectionState,
     error,
     latency,
@@ -153,9 +155,31 @@ export default function MultiplayerLobby({ onClose, onStartGame }) {
       startTime: null
     };
 
-    sendGameState({ type: "game-start", config: gameConfig });
-    onStartGame?.(gameConfig, true);
+    if (sendGameState({ type: "game-start", config: gameConfig })) {
+      onStartGame(gameConfig);
+      setMatch(gameConfig);
+    }
   }, [gameMode, isConnected, onStartGame, sendGameState]);
+
+  useLayoutEffect(() => {
+    if (isHost || match || peerState?.type !== "game-start") return;
+    const config = peerState.config;
+    if (!GAME_MODES.some((mode) => mode.id === config?.mode) ||
+        !Array.isArray(config.scramble) || config.scramble.length !== 20 ||
+        !config.scramble.every((move) => SCRAMBLE_MOVES.includes(move))) return;
+    onStartGame(config);
+    setMatch(config);
+  }, [isHost, match, onStartGame, peerState]);
+
+  // Keep the hook mounted while the player uses the board behind the lobby.
+  if (match) {
+    return (
+      <div className="fixed bottom-4 right-4 z-50 flex items-center gap-3 surface-panel p-3">
+        <span>{isConnected ? GAME_MODES.find((mode) => mode.id === match.mode)?.label : "Disconnected"}</span>
+        <button type="button" className="surface-button-danger" onClick={onClose}>Leave game</button>
+      </div>
+    );
+  }
 
   return (
     <motion.div

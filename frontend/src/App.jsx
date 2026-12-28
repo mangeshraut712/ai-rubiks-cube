@@ -547,6 +547,13 @@ export default function App({ routeView = "home" }) {
     }
   }
 
+  const startMatch = useCallback(({ scramble }) => {
+    setActiveMoveLocal("");
+    setDrill(null);
+    loadCubeState(applyScrambleToState(createSolvedCubeState(), scramble));
+    setSessionMoveHistory([]);
+  }, [loadCubeState]);
+
   function handleCloseMultiplayer() {
     setShowMultiplayer(false);
     if (routeView === "multiplayer") {
@@ -599,7 +606,7 @@ export default function App({ routeView = "home" }) {
         ) : null}
         {showStatistics ? <Statistics onClose={() => setShowStatistics(false)} /> : null}
         {showSettings ? <Settings onClose={() => setShowSettings(false)} /> : null}
-        {showMultiplayer ? <MultiplayerLobby onClose={handleCloseMultiplayer} /> : null}
+        {showMultiplayer ? <MultiplayerLobby onClose={handleCloseMultiplayer} onStartGame={startMatch} /> : null}
       </Suspense>
 
       {!showLiveWorkspace ? (
