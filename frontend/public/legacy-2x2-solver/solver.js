@@ -130,7 +130,7 @@
     return path;
   }
 
-  async function solveIDS(initial, onProgress) {
+  async function solveIDS(initial, onProgress, isCancelled) {
     if (initial === SOLVED) {
       return { solution: [], nodesExplored: 0 };
     }
@@ -159,7 +159,9 @@
       return Math.floor(mismatchCount / 12);
     }
 
-    function search(state, depth, bound, lastMove) {
+    function* search(state, depth, bound, lastMove) {
+      // Pause within large thresholds so the browser can process Reset.
+      if (isCancelled && totalNodes && totalNodes % 4096 === 0) yield;
       if (deadlineReached()) return { timedOut: true };
       totalNodes += 1;
 
@@ -180,7 +182,7 @@
           continue;
         }
 
-        const result = search(applyMove(move, state), depth + 1, bound, move);
+        const result = yield* search(applyMove(move, state), depth + 1, bound, move);
 
         if (result.timedOut) return result;
 
@@ -205,7 +207,15 @@
         await new Promise((resolve) => setTimeout(resolve, 0));
       }
 
-      const result = search(initial, 0, bound, "");
+      const iteration = search(initial, 0, bound, "");
+      let step;
+      while (true) {
+        if (isCancelled?.()) return { solution: null, cancelled: true, nodesExplored: totalNodes };
+        step = iteration.next();
+        if (step.done) break;
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      const result = step.value;
 
       if (result.timedOut || deadlineReached()) return timeoutResult();
 
