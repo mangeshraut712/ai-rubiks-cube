@@ -164,15 +164,17 @@ export function useMultiplayer() {
     switch (message.type) {
       case "joined":
         console.log("[Multiplayer] Joined room:", message.roomId);
-        if (message.isHost) {
-          await createPeerConnection(true);
+        // The server forwards offers only to players already in the room.
+        // Prepare the guest before the host receives peer-joined.
+        if (!message.isHost && !peerConnectionRef.current) {
+          await createPeerConnection(false);
         }
         break;
 
       case "peer-joined":
         console.log("[Multiplayer] Peer joined");
         if (!peerConnectionRef.current) {
-          await createPeerConnection(false);
+          await createPeerConnection(true);
         }
         break;
 
