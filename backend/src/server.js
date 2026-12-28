@@ -640,6 +640,15 @@ wss.on("connection", async (ws, req) => {
 
   const cubeState = new CubeState();
   const sessionRecord = createSessionRecord();
+  // Keep the full session for demo pacing, but only export the current attempt.
+  let attemptStart = 0;
+  function sendMoveHistory() {
+    sendJson(ws, {
+      type: "move_history_update",
+      moveHistory: sessionRecord.moveHistory.slice(attemptStart)
+    });
+  }
+
   let challengeMode = false;
   let lastVideoFrame = null;
   let closed = false;
@@ -770,10 +779,7 @@ wss.on("connection", async (ws, req) => {
           move
         });
 
-        sendJson(ws, {
-          type: "move_history_update",
-          moveHistory: sessionRecord.moveHistory
-        });
+        sendMoveHistory();
       } catch (error) {
         console.error("[ws] failed to apply tutor move", { move, error });
       }
@@ -991,10 +997,7 @@ wss.on("connection", async (ws, req) => {
             cubeState: cubeState.getSnapshot()
           });
 
-          sendJson(ws, {
-            type: "move_history_update",
-            moveHistory: sessionRecord.moveHistory
-          });
+          sendMoveHistory();
           break;
         }
 
@@ -1015,6 +1018,10 @@ wss.on("connection", async (ws, req) => {
           }
 
           cubeState.replaceState(parsed.data.cubeState);
+          if (parsed.data.reason === "reset" || parsed.data.reason === "scramble") {
+            attemptStart = sessionRecord.moveHistory.length;
+            sendMoveHistory();
+          }
 
           sendJson(ws, {
             type: "cube_state_update",
@@ -1195,10 +1202,7 @@ wss.on("connection", async (ws, req) => {
                   move
                 });
 
-                sendJson(ws, {
-                  type: "move_history_update",
-                  moveHistory: sessionRecord.moveHistory
-                });
+                sendMoveHistory();
               } catch (error) {
                 console.error("[ws] auto-solve move failed", { move, error });
               }
