@@ -93,6 +93,9 @@ it("syncs a match scramble before the active coach processes the first move", as
   render(<MemoryRouter><App routeView="multiplayer" /></MemoryRouter>);
   await waitFor(() => expect(socket?.onopen).toBeDefined());
   act(() => socket.onopen());
+  await act(async () => socket.onmessage({
+    data: JSON.stringify({ type: "cube_state_update", cubeState: createSolvedCubeState() })
+  }));
   fireEvent.click(await screen.findByRole("button", { name: "Create room" }));
   fireEvent.click(screen.getByRole("button", { name: "Start game" }));
   const scramble = room.sendGameState.mock.calls[0][0].config.scramble;

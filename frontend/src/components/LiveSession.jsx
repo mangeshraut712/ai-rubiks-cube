@@ -14,6 +14,7 @@ import {
   requestMediaStream,
   startPcmCapture
 } from "../utils/webrtcHelpers";
+import { isSolved } from "../utils/practice";
 import { getTutorSocketUrlCandidates } from "../utils/backendOrigin.js";
 
 const INTERRUPT_THRESHOLD = 0.82;
@@ -304,8 +305,9 @@ const LiveSession = forwardRef(function LiveSession(
     boardRevision.current = 0;
     socket.binaryType = "arraybuffer";
 
-    let restorePosition = Boolean(positionSocket.current);
-    emitRestoring(restorePosition);
+    const reconnecting = Boolean(positionSocket.current);
+    let awaitingFirstBoard = true;
+    emitRestoring(true);
     let previousMoves = [];
     socket.onopen = () => {
       if (wsRef.current !== socket) return;
@@ -372,15 +374,15 @@ const LiveSession = forwardRef(function LiveSession(
           case "cube_state_update":
             if (message.revision < boardRevision.current) break;
             positionSocket.current = socket;
-            if (restorePosition) {
-              // The replacement server starts solved. Wait for its initial
+            if (awaitingFirstBoard) {
+              // Each new tutor starts solved. Wait for its initial
               // snapshot before syncing so its message handler is ready.
-              restorePosition = false;
+              awaitingFirstBoard = false;
               emitRestoring(false);
               const attempt = currentAttempt.current?.();
-              if (attempt) {
+              if (attempt && (reconnecting || !isSolved(attempt.cubeState))) {
                 previousMoves = attempt.moves;
-                sendJson({ type: "cube_state_sync", cubeState: attempt.cubeState, reason: "reconnect" });
+                sendJson({ type: "cube_state_sync", cubeState: attempt.cubeState, reason: reconnecting ? "reconnect" : "practice" });
                 break;
               }
             }
@@ -455,6 +457,7 @@ const LiveSession = forwardRef(function LiveSession(
     socket.onclose = () => {
       if (wsRef.current !== socket) return;
       wsRef.current = null;
+      emitRestoring(false);
       emitStatus("disconnected");
       stopAudioPlayback();
 
@@ -652,10 +655,6 @@ const LiveSession = forwardRef(function LiveSession(
   }
 
   useImperativeHandle(ref, () => ({
-    restoringPosition() {
-      return Boolean(positionSocket.current && positionSocket.current !== wsRef.current);
-    },
-
     requestHint() {
       const demo = demoSessionRef.current;
       const inDemo = demo && demo.socket === wsRef.current && demo.socket.readyState === WebSocket.OPEN;
@@ -703,6 +702,8 @@ const LiveSession = forwardRef(function LiveSession(
     },
 
     sendUserText(text) {
+      // The socket can open before the tutor installs its message handler.
+      if (positionSocket.current !== wsRef.current) return false;
       const trimmed = String(text || "").trim();
       if (!trimmed || !sendJson({ type: "user_text", text: trimmed })) {
         return false;
