@@ -651,3 +651,17 @@ it.each([
     ]);
   }
 );
+
+it("exports one tutor explanation per preview alongside the structured solution", async () => {
+  const { socket } = await connect();
+  const download = captureDownloads();
+  const text = 'Solution found: U\' R\' (2 moves). Click "Auto Solve" to watch me solve it step by step!';
+  const receive = (data) => act(async () => socket.onmessage({ data: JSON.stringify(data) }));
+  await receive({ type: "solution_response", solution: ["U'", "R'"], length: 2 });
+  await receive({ type: "text_response", text });
+  await receive({ type: "solution_response", solution: [], length: 0 });
+  await receive({ type: "text_response", text: "The cube is already solved! 🎉" });
+  expect((await download()).transcript.map((entry) => entry.text)).toEqual([
+    text, "The cube is already solved! 🎉"
+  ]);
+});

@@ -1,9 +1,14 @@
+import kociemba from "kociemba";
 import { EventEmitter } from "node:events";
 import http from "node:http";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { CubeState } from "./cubeStateManager.js";
 
 const { transport } = vi.hoisted(() => ({ transport: {} }));
+vi.mock("kociemba", async (importOriginal) => {
+  const { default: engine } = await importOriginal();
+  return { default: { solve: vi.fn((position) => engine.solve(position)) } };
+});
 vi.mock("./signalingServer.js", () => ({ default: class {} }));
 vi.mock("ws", async () => {
   const { EventEmitter } = await import("node:events");
@@ -157,6 +162,44 @@ it.each(["demo", "solver failure", "playback failure", "missed step", "manual tu
       expect(messages.filter((m) => m.type === "solve_cancelled")).toHaveLength(scenario === "demo" ? 0 : 1);
     } finally {
       fault?.mockRestore();
+      ws.emit("close");
+    }
+  }
+);
+
+it.each(["solved", "scrambled", "empty", "wrong"])(
+  "only presents a replayable solution preview (%s)", async (scenario) => {
+    const messages = [];
+    const ws = Object.assign(new EventEmitter(), {
+      readyState: 1,
+      send: (data) => messages.push(JSON.parse(data))
+    });
+    const [connect] = transport.server.listeners("connection");
+    await connect(ws, { socket: { remoteAddress: "127.0.0.1" } });
+    const [receive] = ws.listeners("message");
+    const send = (message) => receive(JSON.stringify(message), false);
+    let solver;
+    try {
+      const board = new CubeState();
+      if (scenario !== "solved") board.applyMove("R U");
+      await send({ type: "cube_state_sync", cubeState: board.getSnapshot(), reason: "scramble" });
+      messages.length = 0;
+      if (scenario === "empty" || scenario === "wrong") {
+        solver = kociemba.solve.mockReturnValueOnce(scenario === "empty" ? "" : "F");
+      }
+      await send({ type: "solve_request" });
+      if (solver) {
+        expect(messages.map((m) => m.type)).toEqual(["error"]);
+        expect(messages[0].code).toBe("solve_failed");
+        return;
+      }
+      expect(messages.map((m) => m.type)).toEqual(["solution_response", "text_response"]);
+      const { solution } = messages[0];
+      expect(messages[1].text).toContain(solution.length ? solution.join(" ") : "already solved");
+      if (solution.length) board.applyMove(solution.join(" "));
+      expect(board.isSolved()).toBe(true);
+    } finally {
+      solver?.mockReset();
       ws.emit("close");
     }
   }

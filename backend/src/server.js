@@ -1108,8 +1108,17 @@ wss.on("connection", async (ws, req) => {
             break;
           }
 
-          const faceString = cubeState.toFaceString();
-          const solution = solveCube(faceString);
+          let solution;
+          try {
+            solution = solveCube(cubeState.toFaceString());
+            const replay = new CubeState();
+            replay.replaceState(cubeState.getSnapshot());
+            if (solution.length) replay.applyMove(solution.join(" "));
+            if (!replay.isSolved()) throw new Error("Incomplete solution");
+          } catch {
+            sendClientError(ws, "solve_failed", "Could not find a solution for this position.");
+            break;
+          }
           sendJson(ws, {
             type: "solution_response",
             solution,
