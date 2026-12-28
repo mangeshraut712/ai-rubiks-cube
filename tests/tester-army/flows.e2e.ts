@@ -134,3 +134,31 @@ test('real reduced-motion media and disabled WebGL keep usable solver',async({ap
  const r=JSON.parse(execFileSync(process.execPath,['tests/tester-army/media.mjs',app.baseUrl],{encoding:'utf8',timeout:60000}));
  expect(r.reduced).toBe(true);expect(r.webgl_fallback).toBe(true);
 });
+
+test('displayed input and solution replay after a scramble and a manual turn', async ({app,browser}) => {
+ await app.open('/');
+ await browser.locator('#algorithm').selectOption({value:'bfs'});
+ await browser.locator('#scrambleLength').press('Home');
+ await browser.locator('#speed').press('Home');
+ await browser.locator('#scrambleBtn').tap();
+ await expect(browser.locator('#status')).toContainText('Scrambled!');
+ const move=await browser.evaluate(()=>isSolved(applyCubeMove('U',state))?'F':'U');
+ await browser.locator(`[data-move="${move}"]`).tap();
+ const initial=await browser.evaluate(()=>state);
+ await browser.locator('#solveBtn').tap();
+ await expect(browser.locator('#status')).toContainText('Solved in');
+ const replay=await browser.evaluate(()=>{
+  const read=(id:string)=>document.getElementById(id)!.textContent!.trim().split(/\s+/);
+  const input=read('scrambleDisplay').reduce((s,m)=>applyCubeMove(m,s),SOLVED_STATE);
+  return {input,final:read('solutionDisplay').reduce((s,m)=>applyCubeMove(m,s),input)};
+ });
+ expect(replay.input).toBe(initial);
+ expect(replay.final).toBe(solved);
+ await browser.locator('[data-move="R"]').tap();
+ await expect(browser.locator('#scrambleDisplay')).toHaveText('R');
+ await expect(browser.locator('#solutionDisplay')).toHaveText('—');
+ await expect(browser.locator('#moveCount')).toHaveText('—');
+ await expect(browser.locator('.solution-move')).toHaveCount(0);
+ await browser.locator('#resetBtn').tap();
+ await expect(browser.locator('#scrambleDisplay')).toHaveText('—');
+});

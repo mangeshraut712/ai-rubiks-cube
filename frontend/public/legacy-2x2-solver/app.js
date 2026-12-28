@@ -229,6 +229,16 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
+function displayInput() {
+  currentSolution = [];
+
+  document.getElementById("scrambleDisplay").textContent = scrambleHistory.join(" ") || "—";
+  document.getElementById("solutionDisplay").textContent = "—";
+  clearStats();
+  resetSolutionStrip();
+  hideMoveOverlay();
+}
+
 async function doScramble() {
   if (busy) return;
   const generation = resetGeneration;
@@ -236,13 +246,7 @@ async function doScramble() {
 
   state = resetState();
   scrambleHistory = generateScramble(len);
-  currentSolution = [];
-
-  document.getElementById("scrambleDisplay").textContent = scrambleHistory.join(" ");
-  document.getElementById("solutionDisplay").textContent = "—";
-  clearStats();
-  resetSolutionStrip();
-  hideMoveOverlay();
+  displayInput();
 
   setStatus("🔀 Scrambling...", "info");
   showProgress(true);
@@ -363,14 +367,8 @@ function doReset() {
   resetGeneration++;
   state = resetState();
   scrambleHistory = [];
-  currentSolution = [];
   cubeEngine.renderState(state);
-
-  document.getElementById("scrambleDisplay").textContent = "—";
-  document.getElementById("solutionDisplay").textContent = "—";
-  clearStats();
-  resetSolutionStrip();
-  hideMoveOverlay();
+  displayInput();
   showProgress(false);
 
   updateUI();
@@ -379,7 +377,11 @@ function doReset() {
 
 async function doMove(move) {
   if (busy) return;
+  // A completed solution stays visible until the next turn starts a new attempt.
+  if (isSolved(state)) scrambleHistory = [];
   state = applyCubeMove(move, state);
+  scrambleHistory.push(move);
+  displayInput();
   cubeEngine.renderState(state);
   updateUI();
   setStatus(`Manual move: ${move}`, "info");
