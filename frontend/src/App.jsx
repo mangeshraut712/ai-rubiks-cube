@@ -794,6 +794,14 @@ export default function App({ routeView = "home" }) {
                                   }
                                 }}
                                 onError={setErrorText}
+                                onSolveCancelled={() => {
+                                  setAutoSolving(false);
+                                  moveQueueRef.current = [];
+                                  clearTimeout(moveAnimTimerRef.current);
+                                  moveAnimTimerRef.current = null;
+                                  setActiveMoveLocal("");
+                                  setActiveMove("");
+                                }}
                                 onSolveComplete={() => setAutoSolving(false)}
                               />
                             </Suspense>

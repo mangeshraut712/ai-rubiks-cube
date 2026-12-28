@@ -74,6 +74,7 @@ const LiveSession = forwardRef(function LiveSession(
     onChallengeUpdate,
     onError,
     onThinkingChange,
+    onSolveCancelled,
     onSolveComplete
   },
   ref
@@ -119,6 +120,7 @@ const LiveSession = forwardRef(function LiveSession(
   const emitChallengeUpdate = useEffectEvent((payload) => onChallengeUpdate?.(payload));
   const emitError = useEffectEvent((message) => onError?.(message));
   const emitThinking = useEffectEvent((flag) => onThinkingChange?.(flag));
+  const emitSolveCancelled = useEffectEvent(() => onSolveCancelled?.());
   const emitSolveComplete = useEffectEvent(() => onSolveComplete?.());
   const emitMicLevel = useEffectEvent((level) => onMicLevel?.(level));
 
@@ -384,6 +386,10 @@ const LiveSession = forwardRef(function LiveSession(
                 ts: new Date().toISOString()
               });
             }
+            break;
+
+          case "solve_cancelled":
+            emitSolveCancelled();
             break;
 
           case "solve_complete":

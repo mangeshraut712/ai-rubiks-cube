@@ -661,6 +661,13 @@ wss.on("connection", async (ws, req) => {
 
   let gemini = null;
 
+  function cancelReplacedSolve() {
+    if (!stopAutoSolve) return;
+    stopAutoSolve();
+    stopAutoSolve = null;
+    sendJson(ws, { type: "solve_cancelled" });
+  }
+
   const safeClose = () => {
     if (closed) {
       return;
@@ -998,6 +1005,7 @@ wss.on("connection", async (ws, req) => {
           }
 
           cubeState.replaceState(parsed.data.cubeState);
+          cancelReplacedSolve();
           if (parsed.data.reason === "reset" || parsed.data.reason === "scramble") {
             attemptStart = sessionRecord.moveHistory.length;
             sendMoveHistory();
@@ -1046,6 +1054,7 @@ wss.on("connection", async (ws, req) => {
           if (challengeMode) {
             const scramble = generateScramble(20);
             cubeState.applyMove(scramble.join(" "));
+            cancelReplacedSolve();
 
             sessionRecord.moveHistory.push({
               move: `SCRAMBLE: ${scramble.join(" ")}`,

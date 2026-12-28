@@ -280,3 +280,16 @@ it("locks manual moves only for an accepted solve on the current connection", as
   fireEvent.keyDown(window, { key: "f" });
   expect(useCubeStore.getState().moveHistory.map((entry) => entry.move)).toEqual(["R", "F"]);
 });
+
+it("releases manual turns after cancelled playback without claiming success", async () => {
+  const { socket } = await connect();
+  const download = captureDownloads();
+  const solve = screen.getByRole("button", { name: /Auto solve/i });
+  fireEvent.click(solve);
+  expect(solve.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: /Reset cube/i }));
+  await act(async () => socket.onmessage({ data: JSON.stringify({ type: "solve_cancelled" }) }));
+  fireEvent.keyDown(window, { key: "u" });
+  expect(useCubeStore.getState().moveHistory.map((entry) => entry.move)).toEqual(["U"]);
+  expect((await download()).transcript).toEqual([]);
+});
