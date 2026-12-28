@@ -667,7 +667,7 @@ const LiveSession = forwardRef(function LiveSession(
     },
 
     setChallengeMode(enabled) {
-      sendJson({ type: "challenge_mode", enabled: Boolean(enabled) });
+      return sendJson({ type: "challenge_mode", enabled: Boolean(enabled) });
     },
 
     reportMoveApplied(move) {

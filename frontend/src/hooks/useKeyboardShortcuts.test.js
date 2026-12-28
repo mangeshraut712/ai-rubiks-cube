@@ -162,7 +162,8 @@ describe("useKeyboardShortcuts", () => {
     const event = new KeyboardEvent("keydown", { key: "C", shiftKey: true });
     window.dispatchEvent(event);
 
-    expect(mockHandlers.onToggleChallenge).toHaveBeenCalled();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "C", shiftKey: true, repeat: true }));
+    expect(mockHandlers.onToggleChallenge).toHaveBeenCalledTimes(1);
   });
 
   it("should handle dark mode toggle without taking the D prime move", () => {

@@ -171,6 +171,7 @@ export default function App({ routeView = "home" }) {
   const [transcript, setTranscript] = useState([]);
   const [hintText, setHintTextLocal] = useState("");
   const [challengeMode, setChallengeMode] = useState(false);
+  const [challengePending, setChallengePending] = useState(false);
   const [challengeMessage, setChallengeMessage] = useState("");
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [errorText, setErrorText] = useState("");
@@ -436,6 +437,7 @@ export default function App({ routeView = "home" }) {
     setHintTextLocal("");
     setHintText("");
     setChallengeMode(false);
+    setChallengePending(false);
     setChallengeMessage("");
     setTimerSeconds(0);
     setErrorText("");
@@ -563,11 +565,20 @@ export default function App({ routeView = "home" }) {
     toast.success("Session record downloaded");
   }
 
+  useEffect(() => {
+    if (!challengePending) return;
+    const timeout = window.setTimeout(() => {
+      setChallengePending(false);
+      toast.error("No challenge confirmation received. Try again.");
+    }, 10000);
+    return () => window.clearTimeout(timeout);
+  }, [challengePending]);
+
   function toggleChallengeMode() {
-    const next = !challengeMode;
-    setChallengeMode(next);
-    sessionRef.current?.setChallengeMode?.(next);
-    toast(next ? "Challenge mode enabled" : "Challenge mode disabled");
+    if (!storeSessionActive || !sessionReady || challengePending) return;
+    if (sessionRef.current?.setChallengeMode?.(!challengeMode)) {
+      setChallengePending(true);
+    }
   }
 
   const trimmedPrompt = promptInput.trim();
@@ -804,7 +815,15 @@ export default function App({ routeView = "home" }) {
                                 active={storeSessionActive}
                                 onStatusChange={(status) => {
                                   setConnectionStatus(status);
-                                  if (status === "disconnected" || status === "connecting") awaitingChallengeState.current = false;
+                                  if (status === "disconnected" || status === "connecting") {
+                                    awaitingChallengeState.current = false;
+                                    setChallengePending(false);
+                                  }
+                                  // Each replacement socket starts outside challenge mode.
+                                  if (status === "connecting") {
+                                    setChallengeMode(false);
+                                    setChallengeMessage("");
+                                  }
                                   if (status === "disconnected" || status === "closing") {
                                     setAutoSolving(false);
                                   }
@@ -832,6 +851,8 @@ export default function App({ routeView = "home" }) {
                                 }}
                                 onThinkingChange={setIsThinking}
                                 onChallengeUpdate={(payload) => {
+                                  setChallengePending(false);
+                                  setChallengeMode(payload.enabled);
                                   setChallengeMessage(payload.message || "");
                                   if (payload.enabled) {
                                     // The scramble arrives in the following cube_state_update.
@@ -872,7 +893,8 @@ export default function App({ routeView = "home" }) {
                       <QuickActionButton
                         icon={FiActivity}
                         label={challengeMode ? "Challenge mode enabled" : "Challenge mode"}
-                        description="Turn practice into a race against the tutor."
+                        description={challengePending ? "Waiting for the tutor…" : "Turn practice into a race against the tutor."}
+                        disabled={!storeSessionActive || !sessionReady || challengePending}
                         onClick={toggleChallengeMode}
                         tone={challengeMode ? "green" : "default"}
                       />
