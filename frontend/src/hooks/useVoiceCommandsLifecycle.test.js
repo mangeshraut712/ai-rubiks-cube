@@ -57,4 +57,29 @@ describe("useVoiceCommands recognition lifecycle", () => {
 
     expect(recognition.start).toHaveBeenCalledTimes(2);
   });
+
+  it("keeps one recognizer across inline callbacks and dispatches to the current handler", () => {
+    const first = vi.fn();
+    const current = vi.fn();
+    const { rerender, unmount } = renderHook(
+      ({ send }) => useVoiceCommands({ onCommand: (command) => send(command) }),
+      { initialProps: { send: first } }
+    );
+    const original = recognition;
+    act(() => original.onstart());
+    rerender({ send: current });
+    expect(recognition).toBe(original);
+    const speak = (transcript) => act(() => original.onresult({
+      results: [Object.assign([{ transcript }], { isFinal: true })]
+    }));
+    speak("I need support");
+    speak("The background is dark");
+    speak("That looks bright");
+    speak("Turn right twice");
+    expect(first).not.toHaveBeenCalled();
+    expect(current.mock.calls).toEqual([["R2"]]);
+    expect(original.stop).not.toHaveBeenCalled();
+    unmount();
+    expect(original.stop).toHaveBeenCalledTimes(1);
+  });
 });
