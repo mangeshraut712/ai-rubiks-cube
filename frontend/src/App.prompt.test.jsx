@@ -10,7 +10,9 @@ vi.mock("react-router-dom", async (original) => ({
   ...(await original()),
   useLoaderData: () => ({ connectionState: "online", live: { enabled: true } })
 }));
-vi.mock("./components/CubeViewer.jsx", () => ({ default: () => null }));
+vi.mock("./components/CubeViewer.jsx", () => ({
+  default: ({ activeMove }) => <div data-testid="viewer" data-turn={activeMove} />
+}));
 vi.mock("./hooks/useVoiceCommands", () => ({ useVoiceCommands: () => {} }));
 
 vi.mock("./utils/webrtcHelpers", () => ({
@@ -386,4 +388,37 @@ it("starts a new undo and redo history only on a challenge scramble", async () =
   press("z", true);
   expect(state().cubeState).toEqual(scrambled);
   expect(state().moveHistory).toHaveLength(0);
+});
+
+it("skips a manual acknowledgment but plays real repeated tutor turns in order", async () => {
+  const { socket } = await connect();
+  const viewer = await screen.findByTestId("viewer");
+  const receive = (data) => act(async () => socket.onmessage({ data: JSON.stringify(data) }));
+  const tick = (ms) => act(() => vi.advanceTimersByTime(ms));
+  vi.useFakeTimers();
+  try {
+    fireEvent.keyDown(window, { key: "r" });
+    expect(viewer.dataset.turn).toBe("R");
+    tick(50);
+    await receive({ type: "move_instruction", move: "R", source: "user" });
+    tick(950);
+    expect(viewer.dataset.turn).toBe("");
+    await receive({ type: "move_instruction", move: "U" });
+    expect(viewer.dataset.turn).toBe("U");
+    tick(420);
+    expect(viewer.dataset.turn).toBe("");
+    fireEvent.keyDown(window, { key: "f" });
+    tick(50);
+    await receive({ type: "move_instruction", move: "F", source: "user" });
+    await receive({ type: "move_instruction", move: "F" });
+    await receive({ type: "move_instruction", move: "B", autoSolve: true });
+    tick(370);
+    expect(viewer.dataset.turn).toBe("F");
+    tick(420);
+    expect(viewer.dataset.turn).toBe("B");
+    tick(420);
+    expect(viewer.dataset.turn).toBe("");
+  } finally {
+    vi.useRealTimers();
+  }
 });

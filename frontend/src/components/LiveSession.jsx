@@ -345,7 +345,8 @@ const LiveSession = forwardRef(function LiveSession(
             break;
 
           case "move_instruction":
-            emitInstruction(message.move || "");
+            // Manual turns already animate locally before the server replies.
+            if (message.source !== "user") emitInstruction(message.move || "");
             break;
 
           case "cube_state_update":

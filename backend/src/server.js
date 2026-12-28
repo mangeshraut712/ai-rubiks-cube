@@ -975,6 +975,7 @@ wss.on("connection", async (ws, req) => {
 
           sendJson(ws, {
             type: "move_instruction",
+            source: "user",
             move,
             face: move[0]
           });

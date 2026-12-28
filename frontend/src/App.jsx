@@ -260,6 +260,20 @@ export default function App({ routeView = "home" }) {
     [settings.hapticsEnabled]
   );
 
+  const animateMove = useCallback(function animateMove(move) {
+    setActiveMoveLocal(move);
+    setActiveMove(move);
+    if (moveAnimTimerRef.current) clearTimeout(moveAnimTimerRef.current);
+    moveAnimTimerRef.current = window.setTimeout(() => {
+      moveAnimTimerRef.current = null;
+      if (moveQueueRef.current.length) {
+        animateMove(moveQueueRef.current.shift());
+      } else {
+        setActiveMoveLocal("");
+      }
+    }, settings.animationSpeed || 420);
+  }, [setActiveMove, settings.animationSpeed]);
+
   const handleMove = useCallback(
     (move) => {
       if (!move || autoSolving || awaitingChallengeState.current) {
@@ -268,8 +282,7 @@ export default function App({ routeView = "home" }) {
 
       try {
         const nextState = applyMoveToState(cubeState, move);
-        setActiveMoveLocal(move);
-        setActiveMove(move);
+        animateMove(move);
         const progress = drill && !showLiveWorkspace
           ? getProgress(drill, useCubeStore.getState().moveHistory)
           : null;
@@ -282,14 +295,6 @@ export default function App({ routeView = "home" }) {
         ]);
         sessionRef.current?.reportMoveApplied?.(move);
 
-        if (moveAnimTimerRef.current) {
-          clearTimeout(moveAnimTimerRef.current);
-        }
-        moveAnimTimerRef.current = window.setTimeout(() => {
-          moveAnimTimerRef.current = null;
-          setActiveMoveLocal("");
-        }, settings.animationSpeed || 420);
-
         triggerHapticFeedback();
       } catch (_error) {
         toast.error("Invalid move");
@@ -301,9 +306,8 @@ export default function App({ routeView = "home" }) {
       showLiveWorkspace,
       autoSolving,
       cubeState,
-      setActiveMove,
+      animateMove,
       setCubeState,
-      settings.animationSpeed,
       triggerHapticFeedback
     ]
   );
@@ -491,27 +495,11 @@ export default function App({ routeView = "home" }) {
     if (!move) {
       return;
     }
-    moveQueueRef.current.push(move);
-    drainMoveQueue();
-  }
-
-  function drainMoveQueue() {
-    if (moveAnimTimerRef.current || moveQueueRef.current.length === 0) {
-      return;
+    if (moveAnimTimerRef.current) {
+      moveQueueRef.current.push(move);
+    } else {
+      animateMove(move);
     }
-
-    const next = moveQueueRef.current.shift();
-    setActiveMoveLocal(next);
-    setActiveMove(next);
-
-    moveAnimTimerRef.current = window.setTimeout(() => {
-      moveAnimTimerRef.current = null;
-      if (moveQueueRef.current.length > 0) {
-        drainMoveQueue();
-      } else {
-        setActiveMoveLocal("");
-      }
-    }, settings.animationSpeed || 420);
   }
 
   function handleAutoSolve() {
