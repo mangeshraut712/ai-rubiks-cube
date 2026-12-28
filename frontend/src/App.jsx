@@ -204,10 +204,11 @@ export default function App({ routeView = "home" }) {
 
   const syncSessionCubeState = useCallback(
     (nextState, reason) => {
-      if (!storeSessionActive) {
+      if (!storeSessionActive || endingSession.current) {
         return;
       }
 
+      if (reason === "reset" || reason === "scramble") setSessionMoveHistory([]);
       manualSolveRef.current = false;
       sessionRef.current?.syncCubeState?.(nextState, reason);
     },
@@ -295,13 +296,15 @@ export default function App({ routeView = "home" }) {
           ? getProgress(drill, useCubeStore.getState().moveHistory)
           : null;
         applyMove(move, "user", cubeState, progress?.undo === 0 ? progress.next : undefined);
-        manualSolveRef.current = !isSolved(cubeState) && isSolved(nextState);
         setCubeState(nextState);
-        setSessionMoveHistory((prev) => [
-          ...prev,
-          { move, source: "user", ts: new Date().toISOString() }
-        ]);
-        sessionRef.current?.reportMoveApplied?.(move);
+        if (storeSessionActive && !endingSession.current) {
+          manualSolveRef.current = !isSolved(cubeState) && isSolved(nextState);
+          setSessionMoveHistory((prev) => [
+            ...prev,
+            { move, source: "user", ts: new Date().toISOString() }
+          ]);
+          sessionRef.current?.reportMoveApplied?.(move);
+        }
 
         playTurnClick();
         triggerHapticFeedback();
@@ -311,6 +314,7 @@ export default function App({ routeView = "home" }) {
     },
     [
       applyMove,
+      storeSessionActive,
       drill,
       showLiveWorkspace,
       autoSolving,
@@ -356,7 +360,6 @@ export default function App({ routeView = "home" }) {
       clearTurnPlayback();
       setDrill(nextDrill);
       loadCubeState(prepareDrill(nextDrill));
-      setSessionMoveHistory([]);
     },
     [clearTurnPlayback, loadCubeState]
   );
@@ -366,7 +369,6 @@ export default function App({ routeView = "home" }) {
     setDrill(null);
     const currentState = applyScrambleToState(createSolvedCubeState(), scramble);
     loadCubeState(currentState);
-    setSessionMoveHistory([]);
     syncSessionCubeState(currentState, "scramble");
   }, [clearTurnPlayback, loadCubeState, syncSessionCubeState]);
 
@@ -383,7 +385,6 @@ export default function App({ routeView = "home" }) {
     clearTurnPlayback();
     setDrill(null);
     resetCube();
-    setSessionMoveHistory([]);
     syncSessionCubeState(createSolvedCubeState(), "reset");
     if (showLiveWorkspace) toast.success("Cube reset");
   }, [clearTurnPlayback, resetCube, syncSessionCubeState, showLiveWorkspace]);

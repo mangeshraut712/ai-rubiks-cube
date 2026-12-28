@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import App from "./App";
 import { SESSION_PROMPTS } from "./content/appContent";
@@ -72,7 +72,7 @@ it("keeps a lab tab's theme when practice changes contrast", () => {
   }
 });
 
-async function connect({ ready = true } = {}) {
+async function connect({ ready = true, router } = {}) {
   let socket;
   const sent = [];
   const hints = [];
@@ -94,11 +94,11 @@ async function connect({ ready = true } = {}) {
   }
   vi.stubGlobal("WebSocket", TestSocket);
   vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
-  render(
+  render(router ? <RouterProvider router={router} /> : (
     <MemoryRouter>
       <App routeView="live" />
     </MemoryRouter>
-  );
+  ));
   fireEvent.click(screen.getByRole("button", { name: "Start session" }));
   await waitFor(() => expect(socket?.onopen).toBeDefined());
   act(() => socket.onopen());
@@ -264,6 +264,8 @@ it("keeps manual moves available before starting a session", async () => {
   fireEvent.keyDown(window, { key: "u" });
   expect(useCubeStore.getState().moveHistory.map((entry) => entry.move)).toEqual(["R", "U"]);
   expect(solve.disabled).toBe(true);
+  const download = captureDownloads();
+  expect((await download()).moveHistory).toEqual([]);
 });
 
 it("locks manual moves only for an accepted solve on the current connection", async () => {
@@ -539,4 +541,30 @@ it("exports the elapsed time even when the display timer has not run", async () 
   await waitFor(() => expect(useCubeStore.getState().statistics.totalTimeSeconds).toBe(60));
   clock.mockReturnValue(now + 73000);
   expect((await download()).durationSeconds).toBe(60);
+});
+
+it("keeps completed session moves separate from later practice and drills", async () => {
+  const router = createMemoryRouter([
+    { path: "/", element: <App routeView="home" /> },
+    { path: "/part-1/live", element: <App routeView="live" /> }
+  ], { initialEntries: ["/part-1/live"] });
+  await connect({ router });
+  const download = captureDownloads();
+  fireEvent.keyDown(window, { key: "r" });
+  const record = await download();
+  expect(record.moveHistory.map((m) => m.move)).toEqual(["R"]);
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: /End live session/i }));
+  });
+  expect(router.state.location.pathname).toBe("/");
+  fireEvent.click(await screen.findByRole("button", { name: "F Front" }));
+  expect(useCubeStore.getState().moveHistory.at(-1).move).toBe("F");
+  await act(async () => router.navigate("/part-1/live"));
+  expect((await download()).moveHistory).toEqual(record.moveHistory);
+  await act(async () => router.navigate("/"));
+  fireEvent.click(screen.getByRole("button", { name: "Start drill" }));
+  await act(async () => router.navigate("/part-1/live"));
+  expect((await download()).moveHistory).toEqual(record.moveHistory);
+  fireEvent.click(screen.getByRole("button", { name: "Start session" }));
+  expect((await download()).moveHistory).toEqual([]);
 });
