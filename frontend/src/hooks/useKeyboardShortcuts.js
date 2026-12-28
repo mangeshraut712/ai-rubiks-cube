@@ -124,6 +124,7 @@ export function useKeyboardShortcuts({
         // Session control
         case " ":
           event.preventDefault();
+          if (event.repeat) return;
           if (store.sessionActive) {
             onEndSession?.();
           } else {
