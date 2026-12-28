@@ -364,6 +364,7 @@ const LiveSession = forwardRef(function LiveSession(
             break;
 
           case "move_instruction":
+            if (message.revision < boardRevision.current) break;
             // Manual turns already animate locally before the server replies.
             if (message.source !== "user") emitInstruction(message.move || "");
             break;

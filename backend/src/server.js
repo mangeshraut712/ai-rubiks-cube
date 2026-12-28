@@ -645,6 +645,8 @@ wss.on("connection", async (ws, req) => {
   const sessionRecord = createSessionRecord();
   // Keep the full session for demo pacing, but only export the current attempt.
   let attemptStart = 0;
+  // A tutor or playback step belongs to the last local change accepted here.
+  let boardRevision = 0;
   function sendMoveHistory(revision) {
     sendJson(ws, {
       type: "move_history_update",
@@ -764,17 +766,19 @@ wss.on("connection", async (ws, req) => {
 
         sendJson(ws, {
           type: "move_instruction",
+          revision: boardRevision,
           move,
           face: move[0]
         });
 
         sendJson(ws, {
           type: "cube_state_update",
+          revision: boardRevision,
           cubeState: cubeState.getSnapshot(),
           move
         });
 
-        sendMoveHistory();
+        sendMoveHistory(boardRevision);
       } catch (error) {
         console.error("[ws] failed to apply tutor move", { move, error });
       }
@@ -983,6 +987,7 @@ wss.on("connection", async (ws, req) => {
           }
 
           cubeState.applyMove(move);
+          boardRevision = parsed.data.revision;
           cancelAutoSolve();
           sessionRecord.moveHistory.push({ move, ts: new Date().toISOString(), source: "user" });
 
@@ -1020,6 +1025,7 @@ wss.on("connection", async (ws, req) => {
           }
 
           cubeState.replaceState(parsed.data.cubeState);
+          boardRevision = parsed.data.revision;
           cancelAutoSolve();
           if (parsed.data.reason === "reset" || parsed.data.reason === "scramble") {
             attemptStart = sessionRecord.moveHistory.length;
@@ -1209,6 +1215,7 @@ wss.on("connection", async (ws, req) => {
 
                 sendJson(ws, {
                   type: "move_instruction",
+                  revision: boardRevision,
                   move,
                   face: move[0],
                   autoSolve: true,
@@ -1218,11 +1225,12 @@ wss.on("connection", async (ws, req) => {
 
                 sendJson(ws, {
                   type: "cube_state_update",
+                  revision: boardRevision,
                   cubeState: cubeState.getSnapshot(),
                   move
                 });
 
-                sendMoveHistory();
+                sendMoveHistory(boardRevision);
               } catch (error) {
                 cancelAutoSolve();
                 sendClientError(ws, "solve_failed", "Auto solve stopped before finishing.");

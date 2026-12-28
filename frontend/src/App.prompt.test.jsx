@@ -486,6 +486,10 @@ it("discards pending tutor animations and immediately accepts a new turn after R
     expect(viewer.dataset.turn).toBe("R");
     fireEvent.click(reset);
     expect(viewer.dataset.turn).toBe("");
+    await act(async () => socket.onmessage({
+      data: JSON.stringify({ type: "move_instruction", move: "L", revision: 1 })
+    }));
+    expect(viewer.dataset.turn).toBe("");
     await instruct("F");
     expect(viewer.dataset.turn).toBe("F");
     act(() => vi.advanceTimersByTime(420));
