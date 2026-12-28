@@ -65,6 +65,7 @@ const LiveSession = forwardRef(function LiveSession(
   {
     active,
     onStatusChange,
+    onRestoringChange,
     onMicLevel,
     onTranscriptEntry,
     onInstruction,
@@ -140,6 +141,8 @@ const LiveSession = forwardRef(function LiveSession(
   function wsUrls() {
     return getTutorSocketUrlCandidates();
   }
+
+  const emitRestoring = useEffectEvent((pending) => onRestoringChange?.(pending));
 
   function sendJson(payload) {
     if (wsRef.current?.readyState !== WebSocket.OPEN) {
@@ -296,6 +299,7 @@ const LiveSession = forwardRef(function LiveSession(
     socket.binaryType = "arraybuffer";
 
     let restorePosition = Boolean(positionSocket.current);
+    emitRestoring(restorePosition);
     let previousMoves = [];
     socket.onopen = () => {
       if (wsRef.current !== socket) return;
@@ -364,6 +368,7 @@ const LiveSession = forwardRef(function LiveSession(
               // The replacement server starts solved. Wait for its initial
               // snapshot before syncing so its message handler is ready.
               restorePosition = false;
+              emitRestoring(false);
               const attempt = currentAttempt.current?.();
               if (attempt) {
                 previousMoves = attempt.moves;
@@ -733,6 +738,7 @@ const LiveSession = forwardRef(function LiveSession(
   /* eslint-disable react-hooks/exhaustive-deps -- intentionally keyed by session activity only */
   useEffect(() => {
     positionSocket.current = null;
+    emitRestoring(false);
     unmountedRef.current = false;
     wsCandidatesRef.current = wsUrls();
     reconnectAttemptRef.current = 0;

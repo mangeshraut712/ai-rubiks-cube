@@ -174,6 +174,7 @@ export default function App({ routeView = "home" }) {
   const [challengePending, setChallengePending] = useState(false);
   const [challengeMessage, setChallengeMessage] = useState("");
   const [timerSeconds, setTimerSeconds] = useState(0);
+  const [restoringBoard, setRestoringBoard] = useState(false);
   const [errorText, setErrorText] = useState("");
   const [startTimestamp, setStartTimestamp] = useState(null);
   const [isThinking, setIsThinking] = useState(false);
@@ -575,7 +576,7 @@ export default function App({ routeView = "home" }) {
   }, [challengePending]);
 
   function toggleChallengeMode() {
-    if (!storeSessionActive || !sessionReady || challengePending) return;
+    if (!storeSessionActive || !sessionReady || restoringBoard || challengePending) return;
     if (sessionRef.current?.setChallengeMode?.(!challengeMode)) {
       setChallengePending(true);
     }
@@ -813,6 +814,7 @@ export default function App({ routeView = "home" }) {
                               <LiveSession
                                 ref={sessionRef}
                                 active={storeSessionActive}
+                                onRestoringChange={setRestoringBoard}
                                 onStatusChange={(status) => {
                                   setConnectionStatus(status);
                                   if (status === "disconnected" || status === "connecting") {
@@ -894,13 +896,14 @@ export default function App({ routeView = "home" }) {
                         icon={FiActivity}
                         label={challengeMode ? "Challenge mode enabled" : "Challenge mode"}
                         description={challengePending ? "Waiting for the tutor…" : "Turn practice into a race against the tutor."}
-                        disabled={!storeSessionActive || !sessionReady || challengePending}
+                        disabled={!storeSessionActive || !sessionReady || restoringBoard || challengePending}
                         onClick={toggleChallengeMode}
                         tone={challengeMode ? "green" : "default"}
                       />
                       <QuickActionButton
                         icon={FiZap}
                         label="Solve preview"
+                        disabled={restoringBoard}
                         description="See the tutor's predicted solution path before committing."
                         onClick={() => sessionRef.current?.solvePreview?.()}
                         tone="blue"
@@ -911,7 +914,7 @@ export default function App({ routeView = "home" }) {
                         description="Let Cubey take the current state to solved automatically."
                         onClick={handleAutoSolve}
                         tone="green"
-                        disabled={!storeSessionActive || !sessionReady || autoSolving}
+                        disabled={!storeSessionActive || !sessionReady || restoringBoard || autoSolving}
                       />
                       <QuickActionButton
                         icon={FiRefreshCw}
