@@ -2,7 +2,7 @@
  * Voice command recognition hook
  * 2026: Using Web Speech API with advanced command parsing
  */
-import { useEffect, useRef, useCallback, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useCallback, useState } from "react";
 
 const VOICE_COMMANDS = {
   // Moves
@@ -72,6 +72,11 @@ export function useVoiceCommands({ onCommand, enabled = true }) {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState(null);
+  const commandHandler = useRef(onCommand);
+  useLayoutEffect(() => {
+    commandHandler.current = onCommand;
+  }, [onCommand]);
+
   const recognitionRef = useRef(null);
   const commandBufferRef = useRef([]);
 
@@ -135,7 +140,7 @@ export function useVoiceCommands({ onCommand, enabled = true }) {
         for (const alt of alternatives) {
           const command = parseCommand(alt);
           if (command) {
-            onCommand?.(command);
+            commandHandler.current?.(command);
             commandBufferRef.current.push({
               command,
               transcript: alt,
@@ -171,7 +176,7 @@ export function useVoiceCommands({ onCommand, enabled = true }) {
         // Not running
       }
     };
-  }, [isSupported, enabled, onCommand]);
+  }, [isSupported, enabled]);
 
   const startListening = useCallback(() => {
     if (recognitionRef.current && !isListening) {
@@ -218,19 +223,14 @@ const PHRASES_BY_LENGTH = Object.entries(VOICE_COMMANDS).sort(
 );
 
 export function parseCommand(transcript) {
-  const normalized = transcript.toLowerCase().trim();
-
-  // Direct match
-  if (VOICE_COMMANDS[normalized]) {
-    return VOICE_COMMANDS[normalized];
-  }
-
-  const wantsPrime = /\bprime\b|\bcounter/.test(normalized);
-  const wantsDouble = /\btwice\b|\bdouble\b|\btwo\b/.test(normalized);
+  const words = transcript.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+  const normalized = ` ${words.join(" ")} `;
+  const wantsPrime = words.some((word) => ["prime", "counter", "counterclockwise"].includes(word));
+  const wantsDouble = words.some((word) => ["twice", "double", "two"].includes(word));
 
   // Longer phrases win so "up prime" is not consumed by "up".
   for (const [phrase, command] of PHRASES_BY_LENGTH) {
-    if (!normalized.includes(phrase)) {
+    if (!normalized.includes(` ${phrase} `)) {
       continue;
     }
 
@@ -246,19 +246,11 @@ export function parseCommand(transcript) {
   }
 
   // Parse single letters
-  const moveMatch = normalized.match(/\b([udlrfb])\b/i);
-  if (moveMatch) {
-    const move = moveMatch[1].toUpperCase();
-    if (normalized.includes("prime") || normalized.includes("counter")) {
-      return move + "'";
-    }
-    if (
-      normalized.includes("twice") ||
-      normalized.includes("double") ||
-      normalized.includes("two")
-    ) {
-      return move + "2";
-    }
+  const face = words.find((word) => /^[udlrfb]$/.test(word));
+  if (face) {
+    const move = face.toUpperCase();
+    if (wantsPrime) return move + "'";
+    if (wantsDouble) return move + "2";
     return move;
   }
 

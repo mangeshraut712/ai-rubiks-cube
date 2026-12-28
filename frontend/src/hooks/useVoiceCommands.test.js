@@ -17,3 +17,14 @@ describe("parseCommand", () => {
     expect(parseCommand("r prime")).toBe("R'");
   });
 });
+it.each(["I need support", "The background is dark", "That looks bright", "resolve this", "backup"])(
+  "does not treat part of an ordinary word as a command: %s",
+  (text) => expect(parseCommand(text)).toBeNull()
+);
+
+it("keeps complete commands and modifiers through punctuation and spacing", () => {
+  expect(parseCommand("Please, turn   right twice!")).toBe("R2");
+  expect(parseCommand("R counter-clockwise")).toBe("R'");
+  expect(parseCommand("R counterexample")).toBe("R");
+  expect(parseCommand("U network")).toBe("U");
+});
