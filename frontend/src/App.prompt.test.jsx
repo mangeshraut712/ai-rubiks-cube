@@ -620,3 +620,34 @@ it("allows another challenge request when the first one goes unanswered", async 
     vi.useRealTimers();
   }
 });
+
+it.each([
+  ["Solve preview", { type: "solve_request" }],
+  ["Auto solve", { type: "auto_solve" }],
+  ["Challenge mode", { type: "challenge_mode", enabled: true }]
+])(
+  "waits for the restored board before %s", async (label, request) => {
+    const { socket, reconnect } = await connect();
+    const solved = useCubeStore.getState().cubeState;
+    const turned = applyMoveToState(solved, "R");
+    const snapshot = (ws, cubeState) => act(async () => ws.onmessage({
+      data: JSON.stringify({ type: "cube_state_update", cubeState })
+    }));
+    await snapshot(socket, solved);
+    fireEvent.keyDown(window, { key: "r" });
+    await snapshot(socket, turned);
+    const next = await reconnect();
+    const send = vi.spyOn(next, "send");
+    await act(async () => next.onmessage({ data: JSON.stringify({ type: "status", status: "connected" }) }));
+    const click = () => fireEvent.click(screen.getByRole("button", { name: new RegExp(label, "i") }));
+    click();
+    if (label === "Challenge mode") fireEvent.keyDown(window, { key: "C", shiftKey: true });
+    expect(send).not.toHaveBeenCalled();
+    await snapshot(next, solved);
+    await snapshot(next, turned);
+    click();
+    expect(send.mock.calls.map(([raw]) => JSON.parse(raw))).toEqual([
+      { type: "cube_state_sync", cubeState: turned, reason: "reconnect" }, request
+    ]);
+  }
+);
