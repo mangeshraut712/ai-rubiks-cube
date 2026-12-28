@@ -162,3 +162,28 @@ test('displayed input and solution replay after a scramble and a manual turn', a
  await browser.locator('#resetBtn').tap();
  await expect(browser.locator('#scrambleDisplay')).toHaveText('—');
 });
+
+test('BFS counts only expanded parents when either search meets early', async ({app,browser}) => {
+ await app.open('/');
+ const counts=await browser.evaluate(async () => {
+  const worker=new Worker('web-worker-solver.js');
+  const results=[];
+  try {
+   for(const moves of [['U'],['U','R'],['U','R',"U'"],['R','F','U'],['U','R','F','D']]) {
+    const replay=(s,m)=>applyCubeMove(m,s);
+    const initial=moves.reduce(replay,SOLVED_STATE);
+    const direct=await solveBFS(initial);
+    const background=await new Promise((resolve,reject)=>{
+     worker.onmessage=e=>{if(e.data.type==='complete')resolve(e.data);};
+     worker.onerror=reject;
+     worker.postMessage({type:'solve',state:initial,algorithm:'bfs'});
+    });
+    results.push([direct,background].map(r=>[r.nodesExplored,r.solution.reduce(replay,initial)]));
+   }
+   return results;
+  } finally {
+   worker.terminate();
+  }
+ });
+ expect(counts).toEqual([1,2,3,4,15].map(n=>[[n,solved],[n,solved]]));
+});

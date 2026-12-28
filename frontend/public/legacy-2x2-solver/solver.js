@@ -42,7 +42,7 @@
     while (forwardFrontier.length > 0 && backwardFrontier.length > 0) {
       if (forwardFrontier.length <= backwardFrontier.length) {
         const result = expandFrontier(forwardFrontier, forwardVisited, backwardVisited);
-        nodesExplored += forwardFrontier.length;
+        nodesExplored += result.expanded;
         forwardFrontier = result.nextFrontier;
 
         if (result.meetingState) {
@@ -53,7 +53,7 @@
         }
       } else {
         const result = expandFrontier(backwardFrontier, backwardVisited, forwardVisited);
-        nodesExplored += backwardFrontier.length;
+        nodesExplored += result.expanded;
         backwardFrontier = result.nextFrontier;
 
         if (result.meetingState) {
@@ -79,8 +79,10 @@
 
   function expandFrontier(frontier, visited, otherVisited) {
     const nextFrontier = [];
+    let expanded = 0;
 
     for (const state of frontier) {
+      expanded++;
       const parentInfo = visited.get(state);
       const lastMove = parentInfo ? parentInfo.move : null;
 
@@ -100,12 +102,12 @@
         nextFrontier.push(nextState);
 
         if (otherVisited.has(nextState)) {
-          return { nextFrontier, meetingState: nextState };
+          return { nextFrontier, expanded, meetingState: nextState };
         }
       }
     }
 
-    return { nextFrontier, meetingState: null };
+    return { nextFrontier, expanded, meetingState: null };
   }
 
   function buildPath(meetingState, forwardVisited, backwardVisited) {
