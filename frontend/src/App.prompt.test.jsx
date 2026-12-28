@@ -72,7 +72,7 @@ it("keeps a lab tab's theme when practice changes contrast", () => {
   }
 });
 
-async function connect({ ready = true, router } = {}) {
+async function connect({ ready = true, router, practice = [] } = {}) {
   let socket;
   const sent = [];
   const hints = [];
@@ -99,6 +99,7 @@ async function connect({ ready = true, router } = {}) {
       <App routeView="live" />
     </MemoryRouter>
   ));
+  for (const key of practice) fireEvent.keyDown(window, { key });
   fireEvent.click(screen.getByRole("button", { name: "Start session" }));
   await waitFor(() => expect(socket?.onopen).toBeDefined());
   act(() => socket.onopen());
@@ -698,4 +699,30 @@ it("keeps later turns and their undo position when an earlier reply arrives late
   expect(state().cubeState).toEqual(applyMoveToState(ru, "F"));
   fireEvent.keyDown(window, { key: "z", ctrlKey: true });
   expect(state().cubeState).toEqual(ru);
+});
+
+it("brings a practice position into the first tutor connection without counting earlier turns", async () => {
+  const state = useCubeStore.getState;
+  const solved = state().cubeState;
+  const { socket } = await connect({ practice: ["r", "u"] });
+  const send = vi.spyOn(socket, "send");
+  const position = applyMoveToState(applyMoveToState(solved, "R"), "U");
+  expect(state().cubeState).toEqual(position);
+  const snapshot = (cubeState) => act(async () => socket.onmessage({
+    data: JSON.stringify({ type: "cube_state_update", cubeState })
+  }));
+  expect(screen.getByRole("button", { name: /Auto solve/i })).toBeDisabled();
+  fireEvent.keyDown(window, { key: "f" });
+  expect(send).not.toHaveBeenCalled();
+  await snapshot(solved);
+  expect(state().cubeState).toEqual(position);
+  expect(JSON.parse(send.mock.calls[0][0])).toMatchObject({
+    type: "cube_state_sync", cubeState: position
+  });
+  await snapshot(position);
+  expect(send).toHaveBeenCalledTimes(1);
+  const download = captureDownloads();
+  expect((await download()).moveHistory).toEqual([]);
+  fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+  expect(state().cubeState).toEqual(applyMoveToState(solved, "R"));
 });

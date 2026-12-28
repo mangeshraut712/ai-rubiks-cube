@@ -14,6 +14,7 @@ import {
   requestMediaStream,
   startPcmCapture
 } from "../utils/webrtcHelpers";
+import { isSolved } from "../utils/practice";
 import { getTutorSocketUrlCandidates } from "../utils/backendOrigin.js";
 
 const INTERRUPT_THRESHOLD = 0.82;
@@ -304,7 +305,9 @@ const LiveSession = forwardRef(function LiveSession(
     boardRevision.current = 0;
     socket.binaryType = "arraybuffer";
 
-    let restorePosition = Boolean(positionSocket.current);
+    const startingBoard = currentAttempt.current?.()?.cubeState;
+    const reconnecting = Boolean(positionSocket.current);
+    let restorePosition = reconnecting || Boolean(startingBoard && !isSolved(startingBoard));
     emitRestoring(restorePosition);
     let previousMoves = [];
     socket.onopen = () => {
@@ -373,14 +376,14 @@ const LiveSession = forwardRef(function LiveSession(
             if (message.revision < boardRevision.current) break;
             positionSocket.current = socket;
             if (restorePosition) {
-              // The replacement server starts solved. Wait for its initial
+              // Each new tutor starts solved. Wait for its initial
               // snapshot before syncing so its message handler is ready.
               restorePosition = false;
               emitRestoring(false);
               const attempt = currentAttempt.current?.();
               if (attempt) {
                 previousMoves = attempt.moves;
-                sendJson({ type: "cube_state_sync", cubeState: attempt.cubeState, reason: "reconnect" });
+                sendJson({ type: "cube_state_sync", cubeState: attempt.cubeState, reason: reconnecting ? "reconnect" : "practice" });
                 break;
               }
             }
