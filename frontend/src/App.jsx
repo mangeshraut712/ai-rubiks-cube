@@ -276,7 +276,7 @@ export default function App({ routeView = "home" }) {
 
   const handleMove = useCallback(
     (move) => {
-      if (!move || autoSolving || awaitingChallengeState.current) {
+      if (!move || autoSolving || awaitingChallengeState.current || sessionRef.current?.restoringPosition?.()) {
         return;
       }
 
@@ -780,6 +780,10 @@ export default function App({ routeView = "home" }) {
                                 onTutorSpeakingChange={setIsTutorSpeaking}
                                 onTranscriptEntry={handleTranscriptEntry}
                                 onInstruction={enqueueMove}
+                                getCurrentAttempt={() => ({
+                                  cubeState: useCubeStore.getState().cubeState,
+                                  moves: sessionMoveHistory
+                                })}
                                 onCubeState={(state) => {
                                   if (awaitingChallengeState.current) {
                                     awaitingChallengeState.current = false;

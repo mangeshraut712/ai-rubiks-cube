@@ -422,3 +422,43 @@ it("skips a manual acknowledgment but plays real repeated tutor turns in order",
     vi.useRealTimers();
   }
 });
+
+it("restores the current position once when a replacement socket sends its fresh cube", async () => {
+  const { socket, reconnect } = await connect();
+  const state = useCubeStore.getState;
+  const snapshot = (ws, cubeState) => act(async () => ws.onmessage({
+    data: JSON.stringify({ type: "cube_state_update", cubeState })
+  }));
+  const solved = state().cubeState;
+  await snapshot(socket, solved);
+  fireEvent.keyDown(window, { key: "r" });
+  const turned = applyMoveToState(solved, "R");
+  await snapshot(socket, turned);
+  const history = state().moveHistory;
+  const next = await reconnect();
+  const send = vi.spyOn(next, "send");
+  await act(async () => next.onmessage({ data: JSON.stringify({ type: "status", status: "connected" }) }));
+  fireEvent.keyDown(window, { key: "u" });
+  expect(send).not.toHaveBeenCalled();
+  expect(state().cubeState).toEqual(turned);
+  await snapshot(next, solved);
+  expect(state().cubeState).toEqual(turned);
+  expect(state().moveHistory).toEqual(history);
+  expect(send).toHaveBeenCalledWith(JSON.stringify({
+    type: "cube_state_sync", cubeState: turned, reason: "reconnect"
+  }));
+  await snapshot(next, turned);
+  fireEvent.keyDown(window, { key: "u" });
+  expect(send).toHaveBeenLastCalledWith(JSON.stringify({ type: "move_applied", move: "U" }));
+  const moved = applyMoveToState(turned, "U");
+  expect(state().cubeState).toEqual(moved);
+  await snapshot(next, moved);
+  const historyUpdate = (moveHistory) => act(async () => next.onmessage({
+    data: JSON.stringify({ type: "move_history_update", moveHistory })
+  }));
+  await historyUpdate([{ move: "U", source: "user" }]);
+  expect(screen.getAllByText("2 moves").length).toBeGreaterThan(0);
+  expect(send).toHaveBeenCalledTimes(2);
+  await historyUpdate([]);
+  expect(screen.getAllByText("0 moves").length).toBeGreaterThan(0);
+});
