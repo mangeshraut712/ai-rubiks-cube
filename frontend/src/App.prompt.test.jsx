@@ -520,3 +520,23 @@ it("allows a retry without recording a session when media cleanup fails", async 
   await waitFor(() => expect(useCubeStore.getState().sessionActive).toBe(false));
   expect(useCubeStore.getState().statistics.totalSessions).toBe(1);
 });
+
+it("exports the elapsed time even when the display timer has not run", async () => {
+  let finish;
+  stopCapture.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  await connect();
+  const download = captureDownloads();
+  clock.mockReturnValue(now + 59999);
+  expect((await download()).durationSeconds).toBe(59);
+  clock.mockReturnValue(now + 60000);
+  expect((await download()).durationSeconds).toBe(60);
+  fireEvent.click(screen.getByRole("button", { name: /End live session/i }));
+  clock.mockReturnValue(now + 68000);
+  expect((await download()).durationSeconds).toBe(60);
+  await act(async () => finish());
+  await waitFor(() => expect(useCubeStore.getState().statistics.totalTimeSeconds).toBe(60));
+  clock.mockReturnValue(now + 73000);
+  expect((await download()).durationSeconds).toBe(60);
+});

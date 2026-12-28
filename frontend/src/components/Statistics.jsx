@@ -81,7 +81,7 @@ export default function Statistics({ onClose }) {
       ? Math.round(statistics.completedSessionMoves / statistics.countedSessions)
       : null;
   const avgTimePerSession =
-    totalSessions > 0 ? Math.round(statistics.totalTimeSeconds / totalSessions) : 0;
+    totalSessions > 0 ? statistics.totalTimeSeconds / totalSessions : 0;
 
   const { guidedAttempts = 0, guidedMatches = 0 } = statistics;
 
@@ -167,8 +167,8 @@ export default function Statistics({ onClose }) {
               title="Best solve time"
               value={formatTime(statistics.bestTime)}
               subtitle={
-                statistics.averageTime
-                  ? `Average session ${formatTime(statistics.averageTime)}`
+                avgTimePerSession
+                  ? `Average session ${formatTime(avgTimePerSession)}`
                   : "Average time appears after completed sessions"
               }
               accent="#34A853"

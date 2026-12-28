@@ -58,6 +58,10 @@ function normalizeTranscriptText(text) {
     .trim();
 }
 
+function elapsedSeconds(start) {
+  return start == null ? 0 : Math.max(0, Math.floor((Date.now() - start) / 1000));
+}
+
 function formatDuration(totalSeconds) {
   const minutes = Math.floor(totalSeconds / 60)
     .toString()
@@ -237,12 +241,12 @@ export default function App({ routeView = "home" }) {
   );
 
   useEffect(() => {
-    if (!storeSessionActive || !startTimestamp) {
+    if (!storeSessionActive || startTimestamp == null) {
       return undefined;
     }
 
     const interval = window.setInterval(() => {
-      setTimerSeconds(Math.floor((Date.now() - startTimestamp) / 1000));
+      if (!endingSession.current) setTimerSeconds(elapsedSeconds(startTimestamp));
     }, 1000);
 
     return () => window.clearInterval(interval);
@@ -455,7 +459,8 @@ export default function App({ routeView = "home" }) {
     if (!storeSessionActive || endingSession.current) return;
     endingSession.current = true;
     setConnectionStatus("closing");
-    const sessionDuration = startTimestamp ? Math.floor((Date.now() - startTimestamp) / 1000) : 0;
+    const sessionDuration = elapsedSeconds(startTimestamp);
+    setTimerSeconds(sessionDuration);
     const completedMoveCount = sessionMoveHistory.length;
     const solved = manualSolveRef.current &&
       sessionMoveHistory.at(-1)?.source === "user" && isSolved(cubeState);
@@ -537,7 +542,10 @@ export default function App({ routeView = "home" }) {
     const payload = {
       name: "Gemini Rubik's Tutor Session",
       generatedAt: new Date().toISOString(),
-      durationSeconds: timerSeconds,
+      // Background tabs can delay the display interval. Freeze at End while media closes.
+      durationSeconds: storeSessionActive && !endingSession.current
+        ? elapsedSeconds(startTimestamp)
+        : timerSeconds,
       moveHistory: sessionMoveHistory,
       challengeMode,
       transcript
