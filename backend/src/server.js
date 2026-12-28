@@ -654,16 +654,20 @@ wss.on("connection", async (ws, req) => {
   let lastVideoFrame = null;
   let closed = false;
   let demoAutoplayTimer = null;
+  let walkthroughEnded = false;
+  let playbackOwnsBoard = false;
   let stopAutoSolve = null;
   let tutorIsThinking = false;
   let lastTutorResponseAt = 0;
   let lastTutorNormalizedText = "";
 
+  const useLocalDemoFallback = DEMO_MODE && !HAS_USABLE_API_KEY;
   let gemini = null;
 
-  function cancelReplacedSolve() {
-    if (!stopAutoSolve) return;
-    stopAutoSolve();
+  function cancelAutoSolve({ rejected = false } = {}) {
+    playbackOwnsBoard = false;
+    if (!stopAutoSolve && !rejected) return;
+    stopAutoSolve?.();
     stopAutoSolve = null;
     sendJson(ws, { type: "solve_cancelled" });
   }
@@ -699,8 +703,6 @@ wss.on("connection", async (ws, req) => {
         "GEMINI_API_KEY is missing or invalid. Set a valid key or enable DEMO_MODE=true for local demo fallback."
       );
     }
-
-    const useLocalDemoFallback = DEMO_MODE && !HAS_USABLE_API_KEY;
 
     if (useLocalDemoFallback) {
       console.warn(`[ws] Using local demo fallback for ${clientIp} (no GEMINI_API_KEY).`);
@@ -745,6 +747,9 @@ wss.on("connection", async (ws, req) => {
         ts: new Date().toISOString()
       });
 
+      // Coaching can describe a playback step. Never apply it a second time,
+      // including a delayed demo instruction after the final step.
+      if (playbackOwnsBoard) return;
       const move = parseMoveFromTutorText(text);
       if (!move) {
         return;
@@ -802,6 +807,7 @@ wss.on("connection", async (ws, req) => {
         cubeState: cubeState.getSnapshot()
       });
 
+      if (walkthroughEnded) return;
       if (DEMO_MODE) {
         scheduleTutorTurn(
           gemini,
@@ -860,6 +866,7 @@ wss.on("connection", async (ws, req) => {
   });
 
   ws.on("message", async (rawMessage, isBinary) => {
+    let messageType = "";
     try {
       const messageSize = getMessageByteLength(rawMessage);
 
@@ -901,13 +908,14 @@ wss.on("connection", async (ws, req) => {
         : String(rawMessage);
 
       const message = JSON.parse(messageString);
-      const messageType = typeof message.type === "string" ? message.type : "";
+      messageType = typeof message.type === "string" ? message.type : "";
 
       if (messageType === "video_frame") {
         if (!checkRateLimit(clientIp, "video", VIDEO_FRAMES_PER_WINDOW)) {
           return;
         }
       } else if (!checkRateLimit(clientIp, "control", CONTROL_MESSAGES_PER_WINDOW)) {
+        if (messageType === "auto_solve") cancelAutoSolve({ rejected: true });
         sendJson(ws, {
           type: "error",
           code: "control_rate_limited",
@@ -942,6 +950,7 @@ wss.on("connection", async (ws, req) => {
             break;
           }
 
+          if (!stopAutoSolve) playbackOwnsBoard = false;
           pushTranscript(sessionRecord, "user", text);
           gemini.sendTextTurn(text, true);
           break;
@@ -971,6 +980,7 @@ wss.on("connection", async (ws, req) => {
           }
 
           cubeState.applyMove(move);
+          cancelAutoSolve();
           sessionRecord.moveHistory.push({ move, ts: new Date().toISOString(), source: "user" });
 
           sendJson(ws, {
@@ -1006,7 +1016,7 @@ wss.on("connection", async (ws, req) => {
           }
 
           cubeState.replaceState(parsed.data.cubeState);
-          cancelReplacedSolve();
+          cancelAutoSolve();
           if (parsed.data.reason === "reset" || parsed.data.reason === "scramble") {
             attemptStart = sessionRecord.moveHistory.length;
             sendMoveHistory();
@@ -1055,7 +1065,7 @@ wss.on("connection", async (ws, req) => {
           if (challengeMode) {
             const scramble = generateScramble(20);
             cubeState.applyMove(scramble.join(" "));
-            cancelReplacedSolve();
+            cancelAutoSolve();
 
             sessionRecord.moveHistory.push({
               move: `SCRAMBLE: ${scramble.join(" ")}`,
@@ -1125,14 +1135,23 @@ wss.on("connection", async (ws, req) => {
 
         case "auto_solve": {
           if (!AutoSolveMessageSchema.safeParse(message).success) {
+            cancelAutoSolve({ rejected: true });
             sendClientError(ws, "invalid_message", "Invalid auto-solve payload.");
             break;
           }
 
+          walkthroughEnded = true;
+          clearInterval(demoAutoplayTimer);
+          demoAutoplayTimer = null;
+          stopAutoSolve?.();
+          stopAutoSolve = null;
+          playbackOwnsBoard = true;
           const solveFaceString = cubeState.toFaceString();
           const solutionMoves = solveCube(solveFaceString);
 
           if (solutionMoves.length === 0) {
+            if (!cubeState.isSolved()) throw new Error("No solution found for this position.");
+            playbackOwnsBoard = useLocalDemoFallback;
             sendJson(ws, {
               type: "text_response",
               text: "The cube is already solved! 🎉",
@@ -1153,16 +1172,11 @@ wss.on("connection", async (ws, req) => {
           pushTranscript(sessionRecord, "cubey", `Auto-solving: ${solutionMoves.join(" ")}`);
 
           // Ask Gemini to coach the solve
-          if (gemini && typeof gemini.sendTextTurn === "function") {
+          if (!useLocalDemoFallback && typeof gemini?.sendTextTurn === "function") {
             scheduleTutorTurn(
               gemini,
               `I am now auto-solving the cube. The solution is: ${solutionMoves.join(" ")}. Coach the user through each move enthusiastically! Start with the first move ${solutionMoves[0]}.`
             );
-          }
-
-          if (stopAutoSolve) {
-            stopAutoSolve();
-            stopAutoSolve = null;
           }
 
           // Execute moves one-by-one with delay for animation.
@@ -1196,14 +1210,20 @@ wss.on("connection", async (ws, req) => {
 
                 sendMoveHistory();
               } catch (error) {
+                cancelAutoSolve();
+                sendClientError(ws, "solve_failed", "Auto solve stopped before finishing.");
                 console.error("[ws] auto-solve move failed", { move, error });
               }
             },
             onComplete(totalMoves) {
-              stopAutoSolve = null;
-              if (closed) {
+              if (closed) return;
+              if (!cubeState.isSolved()) {
+                cancelAutoSolve();
+                sendClientError(ws, "solve_failed", "Auto solve did not solve the cube.");
                 return;
               }
+              stopAutoSolve = null;
+              playbackOwnsBoard = useLocalDemoFallback;
 
               sendJson(ws, {
                 type: "text_response",
@@ -1240,6 +1260,7 @@ wss.on("connection", async (ws, req) => {
           });
       }
     } catch (error) {
+      if (messageType === "auto_solve") cancelAutoSolve({ rejected: true });
       console.error("[ws] message handling failed", {
         error: error?.message ?? String(error)
       });

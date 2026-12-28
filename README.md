@@ -80,7 +80,7 @@ What it does:
 
 - streams webcam frames and mic input to the live tutoring session
 - keeps tutor responses on the same stage as the cube
-- cancels pending Auto solve turns when a new cube position replaces the old one
+- stops the demo walkthrough when Auto solve takes over. A manual turn or a replacement board cancels playback, and completion requires a solved position.
 - hides hint cards and transcript hints when Hints is off in Accessibility settings. Downloaded session JSON keeps the full history.
 - enables Auto solve during a connected session and restores manual turns if the connection closes
 - measures Accuracy against the next guided drill turn. Free play and turns made while off sequence are ungraded. Undo keeps the original attempt.
