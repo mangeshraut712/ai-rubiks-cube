@@ -83,6 +83,7 @@ What it does:
 - cancels pending Auto solve turns when a new cube position replaces the old one
 - hides hint cards and transcript hints when Hints is off in Accessibility settings. Downloaded session JSON keeps the full history.
 - enables Auto solve during a connected session and restores manual turns if the connection closes
+- measures Accuracy against the next guided drill turn. Free play and turns made while off sequence are ungraded. Undo keeps the original attempt.
 - records session time for all completed sessions. Solve achievements and best time require finishing on a cube solved by a manual turn.
 - exports only current session moves and averages completed sessions with recorded counts, including zero-turn sessions
 - keeps distinct tutor turns in the session transcript and JSON download, including inverse moves and non-Latin instructions

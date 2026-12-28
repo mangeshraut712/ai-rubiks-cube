@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import App from "../App";
 import { useCubeStore } from "../store/cubeStore";
@@ -19,6 +19,20 @@ describe("3×3 practice", () => {
     useCubeStore.setState(useCubeStore.getInitialState());
     const router = createMemoryRouter([{ path: "/", element: <App /> }]);
     render(<RouterProvider router={router} />);
+  });
+
+  it("grades only turns with a current drill target and keeps incorrect attempts after undo", async () => {
+    click("R Right");
+    click("Start drill");
+    click("F Front");
+    expect(useCubeStore.getState().statistics).toMatchObject({ guidedAttempts: 1, guidedMatches: 0 });
+    click("R Right");
+    click("Undo");
+    click("Undo");
+    click("R Right");
+    expect(useCubeStore.getState().statistics).toMatchObject({ guidedAttempts: 2, guidedMatches: 1 });
+    click("Statistics");
+    await waitFor(() => expect(screen.getByText("50%")).toBeVisible());
   });
 
   it.each(drills)("sets up $name so its exact sequence returns to solved", (drill) => {

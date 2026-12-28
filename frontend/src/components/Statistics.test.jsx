@@ -20,6 +20,8 @@ describe("Statistics time formatting", () => {
 
   it("carries rounded seconds into the minute instead of showing 1:60", () => {
     render(<Statistics onClose={() => {}} />);
+    expect(screen.getByText("No guided attempts yet")).toBeTruthy();
+    expect(screen.queryByText("100%")).toBeNull();
     expect(screen.queryAllByText("1:60")).toHaveLength(0);
     expect(screen.getAllByText("2:00").length).toBeGreaterThan(0);
   });

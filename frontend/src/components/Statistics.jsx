@@ -83,14 +83,7 @@ export default function Statistics({ onClose }) {
   const avgTimePerSession =
     totalSessions > 0 ? Math.round(statistics.totalTimeSeconds / totalSessions) : 0;
 
-  const masteryBand =
-    statistics.solvedCubes >= 100
-      ? "Advanced"
-      : statistics.solvedCubes >= 50
-        ? "Intermediate"
-        : statistics.solvedCubes >= 10
-          ? "Beginner+"
-          : "Starter";
+  const { guidedAttempts = 0, guidedMatches = 0 } = statistics;
 
   function handleReset() {
     if (!window.confirm("Reset all local statistics? This cannot be undone.")) {
@@ -106,7 +99,8 @@ export default function Statistics({ onClose }) {
       solvedCubes: 0,
       bestTime: null,
       averageTime: null,
-      moveAccuracy: 100
+      guidedAttempts: 0,
+      guidedMatches: 0
     });
   }
 
@@ -195,8 +189,10 @@ export default function Statistics({ onClose }) {
             <SummaryCard
               icon={FiTrendingUp}
               title="Accuracy"
-              value={`${statistics.moveAccuracy}%`}
-              subtitle={`${masteryBand} coaching profile`}
+              value={guidedAttempts ? `${Math.round(100 * guidedMatches / guidedAttempts)}%` : "—"}
+              subtitle={guidedAttempts
+                ? `${guidedMatches} of ${guidedAttempts} guided turns matched`
+                : "No guided attempts yet"}
               accent="#EA4335"
               soft="rgba(234,67,53,0.14)"
             />

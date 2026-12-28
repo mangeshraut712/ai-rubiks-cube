@@ -130,7 +130,8 @@ export const useCubeStore = create(
           solvedCubes: 0,
           bestTime: null,
           averageTime: null,
-          moveAccuracy: 100
+          guidedAttempts: 0,
+          guidedMatches: 0
         },
 
         // Tutorial
@@ -152,7 +153,7 @@ export const useCubeStore = create(
         // Actions
         setCubeState: (state) => set({ cubeState: state }),
 
-        applyMove: (move, source = "user", stateBefore = null) => {
+        applyMove: (move, source = "user", stateBefore = null, targetMove) => {
           set((state) => {
             state.moveHistory.push({
               move,
@@ -162,6 +163,11 @@ export const useCubeStore = create(
             });
             state.redoStack = []; // Clear redo on new move
             state.statistics.totalMoves++;
+            if (source === "user" && targetMove) {
+              const stats = state.statistics;
+              stats.guidedAttempts = (stats.guidedAttempts ?? 0) + 1;
+              stats.guidedMatches = (stats.guidedMatches ?? 0) + Number(move === targetMove);
+            }
           });
         },
 

@@ -26,7 +26,7 @@ import {
   QuickActionButton
 } from "./components/AppShellPrimitives.jsx";
 import Practice from "./components/Practice.jsx";
-import { isSolved, prepareDrill } from "./utils/practice";
+import { getProgress, isSolved, prepareDrill } from "./utils/practice";
 import CubeViewer from "./components/CubeViewer.jsx";
 import { SCRAMBLE_MOVES, SESSION_PROMPTS, VOICE_MOVE_COMMANDS } from "./content/appContent.js";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
@@ -269,7 +269,10 @@ export default function App({ routeView = "home" }) {
         const nextState = applyMoveToState(cubeState, move);
         setActiveMoveLocal(move);
         setActiveMove(move);
-        applyMove(move, "user", cubeState);
+        const progress = drill && !showLiveWorkspace
+          ? getProgress(drill, useCubeStore.getState().moveHistory)
+          : null;
+        applyMove(move, "user", cubeState, progress?.undo === 0 ? progress.next : undefined);
         manualSolveRef.current = !isSolved(cubeState) && isSolved(nextState);
         setCubeState(nextState);
         setSessionMoveHistory((prev) => [
@@ -293,6 +296,8 @@ export default function App({ routeView = "home" }) {
     },
     [
       applyMove,
+      drill,
+      showLiveWorkspace,
       autoSolving,
       cubeState,
       setActiveMove,
