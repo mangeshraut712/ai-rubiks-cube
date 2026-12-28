@@ -68,3 +68,50 @@ it.each(["reset", "scramble", "undo", "redo", "manual"])(
     expect(history()).toEqual(startsAttempt ? ["U", "F"] : ["R", "U", "F"]);
   }
 );
+
+it.each(["reset", "scramble", "undo", "redo", "challenge", "rejected"])(
+  "only cancels pending playback for an accepted replacement (%s)",
+  async (reason) => {
+    // Silence the demo coach's scheduled hints while leaving playback intervals running.
+    const timeout = vi.spyOn(globalThis, "setTimeout").mockImplementation(() => 0);
+    const messages = [];
+    const ws = Object.assign(new EventEmitter(), {
+      readyState: 1,
+      send: (data) => messages.push(JSON.parse(data))
+    });
+    try {
+      const [connect] = transport.server.listeners("connection");
+      await connect(ws, { socket: { remoteAddress: "127.0.0.1" } });
+      const [receive] = ws.listeners("message");
+      const send = (message) => receive(JSON.stringify(message), false);
+      await send({ type: "move_applied", move: "R" });
+      await send({ type: "auto_solve" });
+      vi.advanceTimersByTime(reason === "undo" ? 1900 : 500);
+      const cube = new CubeState();
+      if (reason === "scramble") cube.applyMove("F");
+      const rejected = reason === "rejected";
+      if (reason === "challenge") {
+        await send({ type: "challenge_mode", enabled: true });
+        cube.replaceState(messages.filter((m) => m.type === "cube_state_update").at(-1).cubeState);
+      } else {
+        await send({
+          type: "cube_state_sync",
+          reason: rejected ? "reset" : reason,
+          cubeState: rejected ? {} : cube.getSnapshot()
+        });
+      }
+      vi.advanceTimersByTime(3600);
+      const types = messages.map((m) => m.type);
+      expect(types.includes("solve_complete")).toBe(rejected);
+      expect(types.includes("solve_cancelled")).toBe(!rejected);
+      expect(messages.filter((m) => m.autoSolve)).toHaveLength(rejected || reason === "undo" ? 1 : 0);
+      await send({ type: "move_applied", move: "U" });
+      cube.applyMove("U");
+      expect(messages.filter((m) => m.type === "cube_state_update").at(-1).cubeState)
+        .toEqual(cube.getSnapshot());
+    } finally {
+      ws.emit("close");
+      timeout.mockRestore();
+    }
+  }
+);
