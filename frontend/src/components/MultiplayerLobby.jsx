@@ -84,12 +84,12 @@ function resolveStatus(connectionState, error) {
 
 export default function MultiplayerLobby({ onClose, onStartGame }) {
   const [roomId, setRoomId] = useState("");
-  const [isHost, setIsHost] = useState(false);
   const [copied, setCopied] = useState(false);
   const [match, setMatch] = useState(null);
   const [gameMode, setGameMode] = useState("race");
 
   const {
+    room,
     peerState,
     connectionState,
     error,
@@ -101,6 +101,8 @@ export default function MultiplayerLobby({ onClose, onStartGame }) {
     localId
   } = useMultiplayer();
 
+  const isHost = room?.isHost;
+  const busy = Boolean(room) || connectionState === "connecting";
   const status = resolveStatus(connectionState, error);
   const StatusIcon = status.icon;
 
@@ -110,7 +112,7 @@ export default function MultiplayerLobby({ onClose, onStartGame }) {
       .slice(0, 8)
       .toUpperCase();
     setRoomId(newRoomId);
-    setIsHost(true);
+    setCopied(false);
 
     try {
       await connect(newRoomId);
@@ -125,7 +127,7 @@ export default function MultiplayerLobby({ onClose, onStartGame }) {
       return;
     }
 
-    setIsHost(false);
+    setCopied(false);
 
     try {
       await connect(normalizedRoomId);
@@ -135,14 +137,14 @@ export default function MultiplayerLobby({ onClose, onStartGame }) {
   }, [connect, roomId]);
 
   const copyRoomId = useCallback(async () => {
-    if (!roomId || !navigator.clipboard?.writeText) {
+    if (!room?.id || !navigator.clipboard?.writeText) {
       return;
     }
 
-    await navigator.clipboard.writeText(roomId);
+    await navigator.clipboard.writeText(room.id);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
-  }, [roomId]);
+  }, [room]);
 
   const startGame = useCallback(() => {
     if (!isConnected) {
@@ -256,6 +258,7 @@ export default function MultiplayerLobby({ onClose, onStartGame }) {
 
               <button
                 type="button"
+                disabled={busy}
                 onClick={createRoom}
                 className="surface-button-primary mt-5 sm:w-auto"
               >
@@ -263,12 +266,12 @@ export default function MultiplayerLobby({ onClose, onStartGame }) {
                 Create room
               </button>
 
-              {roomId && isHost ? (
+              {isHost ? (
                 <div className="mt-5 rounded-[26px] border border-[rgba(66,133,244,0.16)] bg-[rgba(66,133,244,0.08)] p-4 dark:bg-[rgba(66,133,244,0.12)]">
                   <div className="surface-kicker text-[#1a73e8] dark:text-blue-200">Room code</div>
                   <div className="mt-3 flex flex-col gap-3 sm:flex-row">
                     <div className="flex-1 rounded-[22px] bg-white px-4 py-4 text-center font-['IBM_Plex_Mono'] text-2xl font-semibold tracking-[0.28em] text-[#1a73e8] shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:bg-[rgba(8,18,32,0.82)] dark:text-blue-200">
-                      {roomId}
+                      {room.id}
                     </div>
                     <button
                       type="button"
@@ -295,6 +298,7 @@ export default function MultiplayerLobby({ onClose, onStartGame }) {
               <div className="mt-5 flex flex-col gap-3 sm:flex-row">
                 <input
                   type="text"
+                  disabled={busy}
                   value={roomId}
                   onChange={(event) => setRoomId(event.target.value.toUpperCase())}
                   aria-label="Room code"
@@ -305,7 +309,7 @@ export default function MultiplayerLobby({ onClose, onStartGame }) {
                 <button
                   type="button"
                   onClick={joinRoom}
-                  disabled={roomId.trim().length < 4 || connectionState === "connecting"}
+                  disabled={roomId.trim().length < 4 || busy}
                   className="surface-button-secondary sm:w-auto"
                 >
                   {connectionState === "connecting" ? (
@@ -383,7 +387,7 @@ export default function MultiplayerLobby({ onClose, onStartGame }) {
               </p>
 
               <div className="flex flex-col gap-3 sm:flex-row">
-                {connectionState !== "idle" && connectionState !== "disconnected" ? (
+                {busy ? (
                   <button
                     type="button"
                     onClick={disconnect}

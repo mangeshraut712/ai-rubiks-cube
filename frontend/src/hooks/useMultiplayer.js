@@ -47,6 +47,7 @@ const SIGNALING_SERVER = getSignalingSocketBase();
 
 export function useMultiplayer() {
   const [connectionState, setConnectionState] = useState("idle"); // idle, connecting, connected, disconnected, error
+  const [room, setRoom] = useState(null);
   const [peerState, setPeerState] = useState(null);
   const [error, setError] = useState(null);
   const [latency, setLatency] = useState(0);
@@ -77,6 +78,7 @@ export function useMultiplayer() {
   const connect = useCallback(
     async (roomId) => {
       try {
+        if (signalingSocketRef.current) disconnect();
         updateConnectionState("connecting");
         setError(null);
         roomIdRef.current = roomId;
@@ -96,18 +98,18 @@ export function useMultiplayer() {
             handler();
           };
 
-          const timeoutId = window.setTimeout(() => {
-            if (connectionStateRef.current !== "connecting") {
-              return;
-            }
-
-            console.error("[Multiplayer] Connection timed out");
+          const failJoin = (message) => {
+            if (signalingSocketRef.current !== ws) return;
+            disconnect();
+            setError(message);
             updateConnectionState("error");
-            ws.close();
-            settle(() => reject(new Error("Connection timeout")));
-          }, 10000);
+            settle(() => reject(new Error(message)));
+          };
+
+          const timeoutId = window.setTimeout(() => failJoin("Connection timeout"), 10000);
 
           ws.onopen = () => {
+            if (signalingSocketRef.current !== ws) return;
             console.log("[Multiplayer] Connected to signaling server");
 
             // Join room
@@ -121,7 +123,14 @@ export function useMultiplayer() {
           };
 
           ws.onmessage = async (event) => {
+            if (signalingSocketRef.current !== ws) return;
             const message = JSON.parse(event.data);
+            if (message.type === "error") {
+              if (!settled) failJoin(message.message);
+              else setError(message.message);
+              return;
+            }
+            if (message.type === "joined") setRoom({ id: roomId, isHost: message.isHost });
             await handleSignalingMessage(message);
 
             if (message.type === "joined" || message.type === "peer-joined") {
@@ -129,22 +138,11 @@ export function useMultiplayer() {
             }
           };
 
-          ws.onerror = (error) => {
-            console.error("[Multiplayer] Signaling error:", error);
-            setError("Failed to connect to signaling server");
-            updateConnectionState("error");
-            settle(() => reject(error));
-          };
+          ws.onerror = () => failJoin("Failed to connect to signaling server");
 
           ws.onclose = () => {
-            console.log("[Multiplayer] Signaling connection closed");
-            if (connectionStateRef.current !== "disconnected") {
-              updateConnectionState("disconnected");
-            }
-
-            if (!settled) {
-              settle(() => reject(new Error("Signaling connection closed")));
-            }
+            if (signalingSocketRef.current === ws) disconnect();
+            settle(() => reject(new Error("Signaling connection closed")));
           };
         });
       } catch (error) {
@@ -205,13 +203,14 @@ export function useMultiplayer() {
    */
   const createPeerConnection = useCallback(
     async (isHost) => {
+      const socket = signalingSocketRef.current;
       try {
         const pc = new RTCPeerConnection(RTC_CONFIG);
         peerConnectionRef.current = pc;
 
         // Handle ICE candidates
         pc.onicecandidate = (event) => {
-          if (event.candidate) {
+          if (peerConnectionRef.current === pc && event.candidate) {
             signalingSocketRef.current.send(
               JSON.stringify({
                 type: "ice-candidate",
@@ -224,9 +223,10 @@ export function useMultiplayer() {
 
         // Handle connection state changes
         pc.onconnectionstatechange = () => {
-          console.log("[Multiplayer] Connection state:", pc.connectionState);
+          if (peerConnectionRef.current !== pc) return;
           // The transport can connect before gameData is writable.
-          if (pc.connectionState !== "connected") updateConnectionState(pc.connectionState);
+          if (pc.connectionState === "failed") disconnect();
+          else if (pc.connectionState !== "connected") updateConnectionState(pc.connectionState);
           else if (dataChannelRef.current?.readyState === "open") updateConnectionState("connected");
         };
 
@@ -240,14 +240,16 @@ export function useMultiplayer() {
         } else {
           // Handle incoming data channel (for client)
           pc.ondatachannel = (event) => {
-            setupDataChannel(event.channel);
+            if (peerConnectionRef.current === pc) setupDataChannel(event.channel);
           };
         }
 
         // Create offer if host
         if (isHost) {
           const offer = await pc.createOffer();
+          if (peerConnectionRef.current !== pc) return;
           await pc.setLocalDescription(offer);
+          if (peerConnectionRef.current !== pc) return;
 
           signalingSocketRef.current.send(
             JSON.stringify({
@@ -260,6 +262,7 @@ export function useMultiplayer() {
 
         return pc;
       } catch (error) {
+        if (socket !== signalingSocketRef.current) return;
         console.error("[Multiplayer] Failed to create peer connection:", error);
         setError("Failed to create peer connection");
         updateConnectionState("error");
@@ -277,24 +280,24 @@ export function useMultiplayer() {
       dataChannelRef.current = dataChannel;
 
       dataChannel.onopen = () => {
-        console.log("[Multiplayer] Data channel opened");
+        if (dataChannelRef.current !== dataChannel) return;
         updateConnectionState("connected");
         startPingInterval();
       };
 
       dataChannel.onclose = () => {
         if (dataChannelRef.current !== dataChannel) return;
-        updateConnectionState("disconnected");
-        stopPingInterval();
+        disconnect();
       };
 
       dataChannel.onerror = (error) => {
+        if (dataChannelRef.current !== dataChannel) return;
         console.error("[Multiplayer] Data channel error:", error);
         setError("Data channel error");
       };
 
       dataChannel.onmessage = (event) => {
-        handleDataMessage(JSON.parse(event.data));
+        if (dataChannelRef.current === dataChannel) handleDataMessage(JSON.parse(event.data));
       };
     },
     [updateConnectionState]
@@ -385,8 +388,11 @@ export function useMultiplayer() {
     if (!pc) return;
 
     await pc.setRemoteDescription(new RTCSessionDescription(offer));
+    if (peerConnectionRef.current !== pc) return;
     const answer = await pc.createAnswer();
+    if (peerConnectionRef.current !== pc) return;
     await pc.setLocalDescription(answer);
+    if (peerConnectionRef.current !== pc) return;
 
     signalingSocketRef.current.send(
       JSON.stringify({
@@ -443,21 +449,25 @@ export function useMultiplayer() {
     stopPingInterval();
 
     if (dataChannelRef.current) {
-      dataChannelRef.current.close();
+      const dataChannel = dataChannelRef.current;
       dataChannelRef.current = null;
+      dataChannel.close();
     }
 
     if (peerConnectionRef.current) {
-      peerConnectionRef.current.close();
+      const peerConnection = peerConnectionRef.current;
       peerConnectionRef.current = null;
+      peerConnection.close();
     }
 
     if (signalingSocketRef.current) {
-      signalingSocketRef.current.close();
+      const socket = signalingSocketRef.current;
       signalingSocketRef.current = null;
+      socket.close();
     }
 
     updateConnectionState("disconnected");
+    setRoom(null);
     setPeerState(null);
     setLatency(0);
     roomIdRef.current = null;
@@ -465,6 +475,7 @@ export function useMultiplayer() {
 
   return {
     connectionState,
+    room,
     peerState,
     error,
     latency,
