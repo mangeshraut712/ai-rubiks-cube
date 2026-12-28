@@ -410,13 +410,7 @@ const LiveSession = forwardRef(function LiveSession(
             break;
 
           case "solution_response":
-            if (Array.isArray(message.solution) && message.solution.length) {
-              emitTranscriptEntry({
-                speaker: "cubey",
-                text: `Solution preview: ${message.solution.join(" ")} (${message.solution.length} moves)`,
-                ts: new Date().toISOString()
-              });
-            }
+            // The following text_response is the canonical transcript entry.
             break;
 
           case "solve_cancelled":
