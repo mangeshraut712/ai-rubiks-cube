@@ -90,6 +90,7 @@ const LiveSession = forwardRef(function LiveSession(
   const reconnectAttemptRef = useRef(0);
   const unmountedRef = useRef(false);
   const lastFrameRef = useRef(null);
+  const demoSessionRef = useRef(null);
   const lastInterruptMsRef = useRef(0);
   const aboveInterruptThresholdSinceRef = useRef(null);
 
@@ -281,6 +282,7 @@ const LiveSession = forwardRef(function LiveSession(
 
     wsTargetRef.current = targetUrl;
     const socket = new WebSocket(targetUrl);
+    demoSessionRef.current = null;
     wsRef.current = socket;
     socket.binaryType = "arraybuffer";
 
@@ -305,7 +307,13 @@ const LiveSession = forwardRef(function LiveSession(
             if (message.status) {
               emitStatus(message.status);
             }
+            if (message.status === "connected" && demoSessionRef.current?.socket === socket) {
+              demoSessionRef.current.ready = true;
+              emitError("");
+            }
             if (message.status === "demo_mode") {
+              // The same socket also reports "connected" after entering demo mode.
+              if (socket === wsRef.current) demoSessionRef.current = { socket, ready: false };
               setPermissionError("");
               emitError("");
               emitTranscriptEntry({
@@ -544,6 +552,8 @@ const LiveSession = forwardRef(function LiveSession(
       reconnectTimerRef.current = null;
     }
 
+    demoSessionRef.current = null;
+
     if (frameIntervalRef.current) {
       clearInterval(frameIntervalRef.current);
       frameIntervalRef.current = null;
@@ -602,7 +612,17 @@ const LiveSession = forwardRef(function LiveSession(
 
   useImperativeHandle(ref, () => ({
     requestHint() {
+      const demo = demoSessionRef.current;
+      const inDemo = demo && demo.socket === wsRef.current && demo.socket.readyState === WebSocket.OPEN;
+      if (inDemo && !demo.ready) {
+        emitError("Demo session is starting. Try again when connected.");
+        return;
+      }
       if (!lastFrameRef.current) {
+        if (inDemo) {
+          sendJson({ type: "hint_request" });
+          return;
+        }
         emitError("No video frame available yet for hint.");
         return;
       }
