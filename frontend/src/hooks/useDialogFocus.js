@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef } from "react";
 
-export function useDialogFocus() {
+export function useDialogFocus(active = true) {
   const ref = useRef(null);
 
   useLayoutEffect(() => {
+    if (!active) return;
     const dialog = ref.current;
     const opener = document.activeElement;
     const close = dialog.querySelector(".modal-close");
@@ -27,7 +28,7 @@ export function useDialogFocus() {
       document.removeEventListener("keydown", containTab);
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
-  }, []);
+  }, [active]);
 
   return ref;
 }

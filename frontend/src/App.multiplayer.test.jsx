@@ -49,6 +49,7 @@ it("starts both players on the transmitted scramble and keeps the channel mounte
   const expected = packet.config.scramble.reduce(applyMoveToState, createSolvedCubeState());
   expect(useCubeStore.getState().cubeState).toEqual(expected);
   expect(screen.getByRole("button", { name: "Leave game" })).toBeEnabled();
+  expect(fireEvent.keyDown(document.body, { key: "Tab" })).toBe(true);
   expect(room.disconnect).not.toHaveBeenCalled();
   host.unmount();
   expect(room.disconnect).toHaveBeenCalledTimes(1);

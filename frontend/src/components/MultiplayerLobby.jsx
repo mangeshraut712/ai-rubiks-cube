@@ -1,3 +1,4 @@
+import { useDialogFocus } from "../hooks/useDialogFocus";
 import { useCallback, useLayoutEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -86,6 +87,7 @@ export default function MultiplayerLobby({ onClose, onStartGame }) {
   const [roomId, setRoomId] = useState("");
   const [copied, setCopied] = useState(false);
   const [match, setMatch] = useState(null);
+  const dialogRef = useDialogFocus(!match);
   const [gameMode, setGameMode] = useState("race");
 
   const {
@@ -197,6 +199,8 @@ export default function MultiplayerLobby({ onClose, onStartGame }) {
         exit={{ opacity: 0, scale: 0.96, y: 18 }}
         transition={{ type: "spring", stiffness: 250, damping: 24 }}
         className="modal-shell max-w-5xl"
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="multiplayer-title"
@@ -224,7 +228,6 @@ export default function MultiplayerLobby({ onClose, onStartGame }) {
             onClick={onClose}
             className="modal-close"
             aria-label="Close multiplayer"
-            autoFocus
           >
             <FiX className="h-5 w-5" />
           </button>
