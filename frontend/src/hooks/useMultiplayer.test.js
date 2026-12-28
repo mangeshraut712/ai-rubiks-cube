@@ -10,6 +10,7 @@ afterEach(() => {
 it("negotiates once when the guest arrives after the host has joined", async () => {
   const sockets = [];
   const peers = [];
+  const channel = { readyState: "connecting", close() {}, send: vi.fn() };
   vi.stubGlobal("WebSocket", class {
     messages = [];
     constructor() { sockets.push(this); }
@@ -22,7 +23,7 @@ it("negotiates once when the guest arrives after the host has joined", async () 
   });
   vi.stubGlobal("RTCPeerConnection", class {
     constructor() { peers.push(this); }
-    createDataChannel() { return { close() {} }; }
+    createDataChannel() { return channel; }
     async createOffer() { return { type: "offer", sdp: "host" }; }
     async createAnswer() { return { type: "answer", sdp: "guest" }; }
     async setLocalDescription(description) { this.local = description; }
@@ -40,12 +41,12 @@ it("negotiates once when the guest arrives after the host has joined", async () 
       await socket.deliver({ type: "joined", roomId, isHost, clientCount: sockets.length });
       await connected;
     });
-    return sockets.at(-1);
+    return { socket: sockets.at(-1), player };
   }
 
-  const host = await join(true);
+  const { socket: host, player } = await join(true);
   expect(host.messages.map((m) => m.type)).toEqual(["join"]);
-  const guest = await join(false);
+  const { socket: guest } = await join(false);
   await act(async () => {
     await host.deliver({ type: "peer-joined", clientCount: 2 });
     await host.deliver({ type: "peer-joined", clientCount: 2 });
@@ -60,4 +61,18 @@ it("negotiates once when the guest arrives after the host has joined", async () 
   expect(receiver.remote).toEqual(sender.local);
   expect(sender.remote).toEqual(receiver.local);
   expect(receiver.ondatachannel).toBeTypeOf("function");
+
+  sender.connectionState = "connected";
+  act(() => sender.onconnectionstatechange());
+  expect(player.result.current.isConnected).toBe(false);
+  expect(player.result.current.sendGameState({})).toBe(false);
+  channel.readyState = "open";
+  act(() => channel.onopen());
+  expect(player.result.current.isConnected).toBe(true);
+  expect(player.result.current.sendGameState({})).toBe(true);
+  channel.readyState = "closed";
+  act(() => channel.onclose());
+  expect(player.result.current.isConnected).toBe(false);
+  expect(player.result.current.sendGameState({})).toBe(false);
+  expect(channel.send).toHaveBeenCalledTimes(1);
 });

@@ -347,19 +347,23 @@ export default function App({ routeView = "home" }) {
     [loadCubeState]
   );
 
-  const handleScramble = useCallback(() => {
+  const startScramble = useCallback(({ scramble }) => {
     setActiveMoveLocal("");
     setDrill(null);
-    const scramble = Array.from(
-      { length: 20 },
-      () => SCRAMBLE_MOVES[Math.floor(Math.random() * SCRAMBLE_MOVES.length)]
-    );
     const currentState = applyScrambleToState(createSolvedCubeState(), scramble);
     loadCubeState(currentState);
     setSessionMoveHistory([]);
     syncSessionCubeState(currentState, "scramble");
+  }, [loadCubeState, syncSessionCubeState]);
+
+  const handleScramble = useCallback(() => {
+    const scramble = Array.from(
+      { length: 20 },
+      () => SCRAMBLE_MOVES[Math.floor(Math.random() * SCRAMBLE_MOVES.length)]
+    );
+    startScramble({ scramble });
     if (showLiveWorkspace) toast.success("Cube scrambled!");
-  }, [loadCubeState, syncSessionCubeState, showLiveWorkspace]);
+  }, [startScramble, showLiveWorkspace]);
 
   const handleReset = useCallback(() => {
     setActiveMoveLocal("");
@@ -603,7 +607,7 @@ export default function App({ routeView = "home" }) {
         ) : null}
         {showStatistics ? <Statistics onClose={() => setShowStatistics(false)} /> : null}
         {showSettings ? <Settings onClose={() => setShowSettings(false)} /> : null}
-        {showMultiplayer ? <MultiplayerLobby onClose={handleCloseMultiplayer} /> : null}
+        {showMultiplayer ? <MultiplayerLobby onClose={handleCloseMultiplayer} onStartGame={startScramble} /> : null}
       </Suspense>
 
       {!showLiveWorkspace ? (
