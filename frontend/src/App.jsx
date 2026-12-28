@@ -502,8 +502,10 @@ export default function App({ routeView = "home" }) {
   }
 
   function handleAutoSolve() {
-    setAutoSolving(true);
-    sessionRef.current?.autoSolve?.();
+    if (!storeSessionActive || !sessionReady || autoSolving) return;
+    if (sessionRef.current?.autoSolve?.()) {
+      setAutoSolving(true);
+    }
   }
 
   function downloadSessionRecord() {
@@ -766,7 +768,12 @@ export default function App({ routeView = "home" }) {
                               <LiveSession
                                 ref={sessionRef}
                                 active={storeSessionActive}
-                                onStatusChange={setConnectionStatus}
+                                onStatusChange={(status) => {
+                                  setConnectionStatus(status);
+                                  if (status === "disconnected" || status === "closing") {
+                                    setAutoSolving(false);
+                                  }
+                                }}
                                 onMicLevel={setMicLevel}
                                 onTutorSpeakingChange={setIsTutorSpeaking}
                                 onTranscriptEntry={handleTranscriptEntry}
@@ -828,7 +835,7 @@ export default function App({ routeView = "home" }) {
                         description="Let Cubey take the current state to solved automatically."
                         onClick={handleAutoSolve}
                         tone="green"
-                        disabled={autoSolving}
+                        disabled={!storeSessionActive || !sessionReady || autoSolving}
                       />
                       <QuickActionButton
                         icon={FiRefreshCw}
