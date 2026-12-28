@@ -134,3 +134,56 @@ test('real reduced-motion media and disabled WebGL keep usable solver',async({ap
  const r=JSON.parse(execFileSync(process.execPath,['tests/tester-army/media.mjs',app.baseUrl],{encoding:'utf8',timeout:60000}));
  expect(r.reduced).toBe(true);expect(r.webgl_fallback).toBe(true);
 });
+
+test('displayed input and solution replay after a scramble and a manual turn', async ({app,browser}) => {
+ await app.open('/');
+ await browser.locator('#algorithm').selectOption({value:'bfs'});
+ await browser.locator('#scrambleLength').press('Home');
+ await browser.locator('#speed').press('Home');
+ await browser.locator('#scrambleBtn').tap();
+ await expect(browser.locator('#status')).toContainText('Scrambled!');
+ const move=await browser.evaluate(()=>isSolved(applyCubeMove('U',state))?'F':'U');
+ await browser.locator(`[data-move="${move}"]`).tap();
+ const initial=await browser.evaluate(()=>state);
+ await browser.locator('#solveBtn').tap();
+ await expect(browser.locator('#status')).toContainText('Solved in');
+ const replay=await browser.evaluate(()=>{
+  const read=(id:string)=>document.getElementById(id)!.textContent!.trim().split(/\s+/);
+  const input=read('scrambleDisplay').reduce((s,m)=>applyCubeMove(m,s),SOLVED_STATE);
+  return {input,final:read('solutionDisplay').reduce((s,m)=>applyCubeMove(m,s),input)};
+ });
+ expect(replay.input).toBe(initial);
+ expect(replay.final).toBe(solved);
+ await browser.locator('[data-move="R"]').tap();
+ await expect(browser.locator('#scrambleDisplay')).toHaveText('R');
+ await expect(browser.locator('#solutionDisplay')).toHaveText('—');
+ await expect(browser.locator('#moveCount')).toHaveText('—');
+ await expect(browser.locator('.solution-move')).toHaveCount(0);
+ await browser.locator('#resetBtn').tap();
+ await expect(browser.locator('#scrambleDisplay')).toHaveText('—');
+});
+
+test('BFS counts only expanded parents when either search meets early', async ({app,browser}) => {
+ await app.open('/');
+ const counts=await browser.evaluate(async () => {
+  const worker=new Worker('web-worker-solver.js');
+  const results=[];
+  try {
+   for(const moves of [['U'],['U','R'],['U','R',"U'"],['R','F','U'],['U','R','F','D']]) {
+    const replay=(s,m)=>applyCubeMove(m,s);
+    const initial=moves.reduce(replay,SOLVED_STATE);
+    const direct=await solveBFS(initial);
+    const background=await new Promise((resolve,reject)=>{
+     worker.onmessage=e=>{if(e.data.type==='complete')resolve(e.data);};
+     worker.onerror=reject;
+     worker.postMessage({type:'solve',state:initial,algorithm:'bfs'});
+    });
+    results.push([direct,background].map(r=>[r.nodesExplored,r.solution.reduce(replay,initial)]));
+   }
+   return results;
+  } finally {
+   worker.terminate();
+  }
+ });
+ expect(counts).toEqual([1,2,3,4,15].map(n=>[[n,solved],[n,solved]]));
+});
