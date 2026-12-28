@@ -3,7 +3,8 @@
  * 2026: Testing keyboard event handling
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
+import { useCubeStore } from "../store/cubeStore";
 import { useKeyboardShortcuts } from "./useKeyboardShortcuts";
 
 describe("useKeyboardShortcuts", () => {
@@ -26,6 +27,34 @@ describe("useKeyboardShortcuts", () => {
   afterEach(() => {
     // Cleanup any remaining event listeners
     window.removeEventListener("keydown", () => {});
+  });
+
+  it("toggles once per Space press even if the session changes during a hold", () => {
+    const onStartSession = vi.fn();
+    const onEndSession = vi.fn();
+    const previous = useCubeStore.getState().sessionActive;
+    const space = (repeat) => {
+      const event = new KeyboardEvent("keydown", { key: " ", repeat, cancelable: true });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    };
+    useCubeStore.setState({ sessionActive: false });
+    const view = renderHook(() => useKeyboardShortcuts({ onStartSession, onEndSession }));
+    try {
+      space(false);
+      act(() => useCubeStore.setState({ sessionActive: true }));
+      space(true);
+      space(true);
+      expect(onEndSession).not.toHaveBeenCalled();
+      space(false);
+      act(() => useCubeStore.setState({ sessionActive: false }));
+      space(true);
+      expect(onStartSession).toHaveBeenCalledTimes(1);
+      expect(onEndSession).toHaveBeenCalledTimes(1);
+    } finally {
+      view.unmount();
+      useCubeStore.setState({ sessionActive: previous });
+    }
   });
 
   it("leaves composing, handled and system key events alone and cancels the double prefix", () => {

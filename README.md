@@ -91,7 +91,7 @@ Keyboard controls in the Part 1 workspace:
 
 - `U D L R F B` turn that face. Hold `Shift` for a counterclockwise turn, or press `2` and then the face key for a double turn.
 - `Shift+T` toggles the theme, so `Shift+D` stays available as the down-face counterclockwise turn.
-- `Space` starts or ends a session when focus is not inside a control or dialog.
+- `Space` starts or ends a session once per press when focus is not inside a control or dialog.
 
 Main files:
 
