@@ -68,6 +68,7 @@ it.each(["reset", "scramble", "undo", "redo", "manual"])(
     expect(messages.at(-1).type).toBe("error");
     await send({ type: "move_applied", move: "F" });
     expect(history()).toEqual(startsAttempt ? ["U", "F"] : ["R", "U", "F"]);
+    ws.emit("close");
   }
 );
 
@@ -118,6 +119,45 @@ it.each(["reset", "scramble", "undo", "redo", "challenge", "rejected"])(
     } finally {
       ws.emit("close");
       timeout.mockRestore();
+    }
+  }
+);
+
+it.each(["demo", "solver failure", "playback failure", "missed step", "manual turn"])(
+  "reports the actual Auto Solve outcome with the demo coach running (%s)",
+  async (scenario) => {
+    const messages = [];
+    const ws = Object.assign(new EventEmitter(), {
+      readyState: 1,
+      send: (data) => messages.push(JSON.parse(data))
+    });
+    const [connect] = transport.server.listeners("connection");
+    await connect(ws, { socket: { remoteAddress: "127.0.0.1" } });
+    const [receive] = ws.listeners("message");
+    const send = (message) => receive(JSON.stringify(message), false);
+    const fail = () => { throw new Error("Fixture failure"); };
+    let fault;
+    try {
+      vi.advanceTimersByTime(250);
+      expect(messages.filter((m) => m.type === "move_instruction").map((m) => m.move)).toEqual(["R"]);
+      if (scenario === "solver failure") fault = vi.spyOn(CubeState.prototype, "toFaceString").mockImplementationOnce(fail);
+      await send({ type: "auto_solve" });
+      if (scenario === "playback failure") fault = vi.spyOn(CubeState.prototype, "applyMove").mockImplementationOnce(fail);
+      if (scenario === "missed step") fault = vi.spyOn(CubeState.prototype, "applyMove").mockImplementationOnce(() => {});
+      if (scenario === "manual turn") await send({ type: "move_applied", move: "F" });
+      vi.advanceTimersByTime(8000);
+      const result = new CubeState();
+      result.replaceState(messages.filter((m) => m.type === "cube_state_update").at(-1).cubeState);
+      expect(result.isSolved()).toBe(scenario === "demo");
+      if (scenario === "manual turn") expect(messages.some((m) => m.autoSolve)).toBe(false);
+      if (scenario === "missed step" || scenario === "playback failure") {
+        expect(messages).toContainEqual(expect.objectContaining({ type: "error", code: "solve_failed" }));
+      }
+      expect(messages.filter((m) => m.type === "solve_complete")).toHaveLength(scenario === "demo" ? 1 : 0);
+      expect(messages.filter((m) => m.type === "solve_cancelled")).toHaveLength(scenario === "demo" ? 0 : 1);
+    } finally {
+      fault?.mockRestore();
+      ws.emit("close");
     }
   }
 );
