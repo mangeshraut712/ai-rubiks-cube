@@ -3,6 +3,7 @@ import {
   useEffect,
   useEffectEvent,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState
 } from "react";
@@ -68,6 +69,7 @@ const LiveSession = forwardRef(function LiveSession(
     onTranscriptEntry,
     onInstruction,
     onCubeState,
+    getCurrentAttempt,
     onMoveHistory,
     onTutorSpeakingChange,
     onHint,
@@ -87,6 +89,7 @@ const LiveSession = forwardRef(function LiveSession(
   const streamRef = useRef(null);
   const mediaGeneration = useRef(0);
   const frameIntervalRef = useRef(null);
+  const positionSocket = useRef(null);
   const reconnectTimerRef = useRef(null);
   const reconnectAttemptRef = useRef(0);
   const unmountedRef = useRef(false);
@@ -113,6 +116,10 @@ const LiveSession = forwardRef(function LiveSession(
 
   const emitTranscriptEntry = useEffectEvent((entry) => onTranscriptEntry?.(entry));
   const emitInstruction = useEffectEvent((move) => onInstruction?.(move));
+  const currentAttempt = useRef(getCurrentAttempt);
+  useLayoutEffect(() => {
+    currentAttempt.current = getCurrentAttempt;
+  }, [getCurrentAttempt]);
   const emitCubeState = useEffectEvent((cubeState) => onCubeState?.(cubeState));
   const emitMoveHistory = useEffectEvent((moveHistory) => onMoveHistory?.(moveHistory));
   const emitTutorSpeaking = useEffectEvent((flag) => onTutorSpeakingChange?.(flag));
@@ -288,6 +295,8 @@ const LiveSession = forwardRef(function LiveSession(
     wsRef.current = socket;
     socket.binaryType = "arraybuffer";
 
+    let restorePosition = Boolean(positionSocket.current);
+    let previousMoves = [];
     socket.onopen = () => {
       if (wsRef.current !== socket) return;
       reconnectAttemptRef.current = 0;
@@ -350,11 +359,26 @@ const LiveSession = forwardRef(function LiveSession(
             break;
 
           case "cube_state_update":
+            positionSocket.current = socket;
+            if (restorePosition) {
+              // The replacement server starts solved. Wait for its initial
+              // snapshot before syncing so its message handler is ready.
+              restorePosition = false;
+              const attempt = currentAttempt.current?.();
+              if (attempt) {
+                previousMoves = attempt.moves;
+                sendJson({ type: "cube_state_sync", cubeState: attempt.cubeState, reason: "reconnect" });
+                break;
+              }
+            }
             emitCubeState(message.cubeState);
             break;
 
           case "move_history_update":
-            emitMoveHistory(message.moveHistory || []);
+            // Each socket reports only its own moves. An empty history
+            // marks a new attempt (reset, scramble or challenge).
+            if (!message.moveHistory?.length) previousMoves = [];
+            emitMoveHistory(previousMoves.concat(message.moveHistory || []));
             break;
 
           case "hint_response":
@@ -619,6 +643,10 @@ const LiveSession = forwardRef(function LiveSession(
   }
 
   useImperativeHandle(ref, () => ({
+    restoringPosition() {
+      return Boolean(positionSocket.current && positionSocket.current !== wsRef.current);
+    },
+
     requestHint() {
       const demo = demoSessionRef.current;
       const inDemo = demo && demo.socket === wsRef.current && demo.socket.readyState === WebSocket.OPEN;
@@ -703,6 +731,7 @@ const LiveSession = forwardRef(function LiveSession(
 
   /* eslint-disable react-hooks/exhaustive-deps -- intentionally keyed by session activity only */
   useEffect(() => {
+    positionSocket.current = null;
     unmountedRef.current = false;
     wsCandidatesRef.current = wsUrls();
     reconnectAttemptRef.current = 0;
