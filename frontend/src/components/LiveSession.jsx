@@ -90,6 +90,7 @@ const LiveSession = forwardRef(function LiveSession(
   const streamRef = useRef(null);
   const mediaGeneration = useRef(0);
   const frameIntervalRef = useRef(null);
+  const boardRevision = useRef(0);
   const positionSocket = useRef(null);
   const reconnectTimerRef = useRef(null);
   const reconnectAttemptRef = useRef(0);
@@ -147,6 +148,10 @@ const LiveSession = forwardRef(function LiveSession(
   function sendJson(payload) {
     if (wsRef.current?.readyState !== WebSocket.OPEN) {
       return false;
+    }
+    // Local turns and position changes are already visible before their replies.
+    if (payload.type === "move_applied" || payload.type === "cube_state_sync") {
+      payload = { ...payload, revision: ++boardRevision.current };
     }
     wsRef.current.send(JSON.stringify(payload));
     return true;
@@ -296,6 +301,7 @@ const LiveSession = forwardRef(function LiveSession(
     const socket = new WebSocket(targetUrl);
     demoSessionRef.current = null;
     wsRef.current = socket;
+    boardRevision.current = 0;
     socket.binaryType = "arraybuffer";
 
     let restorePosition = Boolean(positionSocket.current);
@@ -363,6 +369,7 @@ const LiveSession = forwardRef(function LiveSession(
             break;
 
           case "cube_state_update":
+            if (message.revision < boardRevision.current) break;
             positionSocket.current = socket;
             if (restorePosition) {
               // The replacement server starts solved. Wait for its initial
@@ -383,6 +390,7 @@ const LiveSession = forwardRef(function LiveSession(
             // Each socket reports only its own moves. An empty history
             // marks a new attempt (reset, scramble or challenge).
             if (!message.moveHistory?.length) previousMoves = [];
+            if (message.revision < boardRevision.current) break;
             emitMoveHistory(previousMoves.concat(message.moveHistory || []));
             break;
 

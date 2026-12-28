@@ -53,14 +53,17 @@ it.each(["reset", "scramble", "undo", "redo", "manual"])(
     const history = () => messages.filter((m) => m.type === "move_history_update")
       .at(-1).moveHistory.map((entry) => entry.move);
 
-    await send({ type: "move_applied", move: "R" });
+    await send({ type: "move_applied", move: "R", revision: 1 });
+    expect(messages.slice(-2).map((m) => m.revision)).toEqual([1, 1]);
     expect(history()).toEqual(["R"]);
     expect(messages.find((m) => m.type === "move_instruction"))
       .toMatchObject({ move: "R", source: "user" });
     const cube = new CubeState();
     if (reason === "scramble") cube.applyMove("F D");
-    await send({ type: "cube_state_sync", reason, cubeState: cube.getSnapshot() });
+    await send({ type: "cube_state_sync", reason, cubeState: cube.getSnapshot(), revision: 2 });
+    expect(messages.at(-1).revision).toBe(2);
     const startsAttempt = reason === "reset" || reason === "scramble";
+    if (startsAttempt) expect(messages.at(-2).revision).toBe(2);
     expect(history()).toEqual(startsAttempt ? [] : ["R"]);
     await send({ type: "move_applied", move: "U" });
     expect(history()).toEqual(startsAttempt ? ["U"] : ["R", "U"]);

@@ -90,10 +90,12 @@ const InterruptMessageSchema = z.object({
 });
 const MoveAppliedMessageSchema = z.object({
   type: z.literal("move_applied"),
+  revision: z.number().int().nonnegative().optional(),
   move: z.string().max(4)
 });
 const CubeStateSyncMessageSchema = z.object({
   type: z.literal("cube_state_sync"),
+  revision: z.number().int().nonnegative().optional(),
   cubeState: CubeSnapshotSchema,
   reason: z.string().max(40).optional()
 });
@@ -643,9 +645,10 @@ wss.on("connection", async (ws, req) => {
   const sessionRecord = createSessionRecord();
   // Keep the full session for demo pacing, but only export the current attempt.
   let attemptStart = 0;
-  function sendMoveHistory() {
+  function sendMoveHistory(revision) {
     sendJson(ws, {
       type: "move_history_update",
+      revision,
       moveHistory: sessionRecord.moveHistory.slice(attemptStart)
     });
   }
@@ -992,10 +995,11 @@ wss.on("connection", async (ws, req) => {
 
           sendJson(ws, {
             type: "cube_state_update",
+            revision: parsed.data.revision,
             cubeState: cubeState.getSnapshot()
           });
 
-          sendMoveHistory();
+          sendMoveHistory(parsed.data.revision);
           break;
         }
 
@@ -1019,11 +1023,12 @@ wss.on("connection", async (ws, req) => {
           cancelAutoSolve();
           if (parsed.data.reason === "reset" || parsed.data.reason === "scramble") {
             attemptStart = sessionRecord.moveHistory.length;
-            sendMoveHistory();
+            sendMoveHistory(parsed.data.revision);
           }
 
           sendJson(ws, {
             type: "cube_state_update",
+            revision: parsed.data.revision,
             cubeState: cubeState.getSnapshot(),
             reason: parsed.data.reason || "manual"
           });
