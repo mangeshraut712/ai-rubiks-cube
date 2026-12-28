@@ -65,4 +65,11 @@ describe("GeminiLiveClient text turns", () => {
 
     expect(seen).toEqual(["Do R next.", "Do R’ next."]);
   });
+  it("keeps inverse turns, extensions and short multilingual instructions", async () => {
+    const { seen } = await start();
+    for (const text of ["Turn R", "Turn R′", "Turn R’", "Turn R then U", "右へ", "左へ", "左へ"]) {
+      live.callbacks.onmessage(turn(text));
+    }
+    expect(seen).toEqual(["Turn R", "Turn R′", "Turn R then U", "右へ", "左へ"]);
+  });
 });

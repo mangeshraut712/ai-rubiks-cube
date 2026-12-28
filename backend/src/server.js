@@ -15,6 +15,7 @@ import { z } from "zod";
 import { GeminiLiveClient } from "./geminiLiveClient.js";
 import { CubeState, generateScramble, hasValidColorCounts, solveCube } from "./cubeStateManager.js";
 import { startMovePlayback } from "./solvePlayback.js";
+import { transcriptKey } from "./transcript.js";
 import { parseMoveFromTutorText } from "./tutorMoves.js";
 import { createSystemRouter } from "./routes/systemRoutes.js";
 import { createReasoningRouter } from "./routes/reasoningRoutes.js";
@@ -723,33 +724,12 @@ wss.on("connection", async (ws, req) => {
     });
 
     gemini.onTextResponse((text) => {
-      const normalizedText = String(text || "")
-        .toLowerCase()
-        .replace(/[‘’]/g, "'")
-        .replace(/[^a-z0-9\s']/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-      const now = Date.now();
-      const hasPrevious = Boolean(lastTutorNormalizedText);
-      const isExactDuplicate = normalizedText && normalizedText === lastTutorNormalizedText;
-      const isContainedDuplicate =
-        hasPrevious &&
-        normalizedText &&
-        (lastTutorNormalizedText.includes(normalizedText) ||
-          normalizedText.includes(lastTutorNormalizedText));
-      const isLongReplayPrefix =
-        hasPrevious &&
-        normalizedText.length >= 30 &&
-        lastTutorNormalizedText.length >= 30 &&
-        now - lastTutorResponseAt < 12_000 &&
-        normalizedText.split(" ").slice(0, 8).join(" ") ===
-          lastTutorNormalizedText.split(" ").slice(0, 8).join(" ");
-
-      if (isExactDuplicate || isContainedDuplicate || isLongReplayPrefix) {
+      const normalizedText = transcriptKey(text);
+      if (!normalizedText || normalizedText === lastTutorNormalizedText) {
         return;
       }
       lastTutorNormalizedText = normalizedText;
-      lastTutorResponseAt = now;
+      lastTutorResponseAt = Date.now();
       pushTranscript(sessionRecord, "cubey", text);
 
       sendJson(ws, {

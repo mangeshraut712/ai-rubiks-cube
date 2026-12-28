@@ -5,6 +5,7 @@ import { parseMoveFromTutorText } from "./tutorMoves.js";
 describe("parseMoveFromTutorText", () => {
   it("keeps prime notation instead of the bare face letter", () => {
     expect(parseMoveFromTutorText("Now do R', turn the right face counterclockwise.")).toBe("R'");
+    expect(parseMoveFromTutorText("Turn R′")).toBe("R'");
     expect(parseMoveFromTutorText("Do U prime next.")).toBe("U'");
   });
 
