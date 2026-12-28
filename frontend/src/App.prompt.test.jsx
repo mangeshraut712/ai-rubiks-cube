@@ -462,3 +462,27 @@ it("restores the current position once when a replacement socket sends its fresh
   await historyUpdate([]);
   expect(screen.getAllByText("0 moves").length).toBeGreaterThan(0);
 });
+
+it("discards pending tutor animations and immediately accepts a new turn after Reset", async () => {
+  const { socket } = await connect();
+  const viewer = await screen.findByTestId("viewer");
+  const reset = screen.getByRole("button", { name: /Reset cube/i });
+  const instruct = (move) => act(async () => socket.onmessage({
+    data: JSON.stringify({ type: "move_instruction", move })
+  }));
+  vi.useFakeTimers();
+  try {
+    fireEvent.keyDown(window, { key: "r" });
+    await instruct("U");
+    expect(viewer.dataset.turn).toBe("R");
+    fireEvent.click(reset);
+    expect(viewer.dataset.turn).toBe("");
+    await instruct("F");
+    expect(viewer.dataset.turn).toBe("F");
+    act(() => vi.advanceTimersByTime(420));
+    expect(useCubeStore.getState()).toMatchObject({ activeMove: "", isAnimating: false });
+    expect(viewer.dataset.turn).toBe("");
+  } finally {
+    vi.useRealTimers();
+  }
+});
