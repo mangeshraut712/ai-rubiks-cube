@@ -72,7 +72,7 @@ it("keeps a lab tab's theme when practice changes contrast", () => {
   }
 });
 
-async function connect({ ready = true, router, practice = [] } = {}) {
+async function connect({ ready = true, router, practice = [], initialBoard = !practice.length } = {}) {
   let socket;
   const sent = [];
   const hints = [];
@@ -106,6 +106,9 @@ async function connect({ ready = true, router, practice = [] } = {}) {
   if (ready) await act(async () =>
     socket.onmessage({ data: JSON.stringify({ type: "status", status: "connected" }) })
   );
+  if (ready && initialBoard) await act(async () => socket.onmessage({
+    data: JSON.stringify({ type: "cube_state_update", cubeState: useCubeStore.getState().cubeState })
+  }));
   const input = screen.getByPlaceholderText(/^Ask Cubey to explain/);
   const type = (value) => fireEvent.change(input, { target: { value } });
   const send = () => fireEvent.click(screen.getByRole("button", { name: "Send" }));
@@ -725,4 +728,19 @@ it("brings a practice position into the first tutor connection without counting 
   expect((await download()).moveHistory).toEqual([]);
   fireEvent.keyDown(window, { key: "z", ctrlKey: true });
   expect(state().cubeState).toEqual(applyMoveToState(solved, "R"));
+});
+
+it("waits for the first board even if the socket reports connected first", async () => {
+  const { socket } = await connect({ initialBoard: false });
+  const send = vi.spyOn(socket, "send");
+  const solved = useCubeStore.getState().cubeState;
+  fireEvent.keyDown(window, { key: "r" });
+  fireEvent.click(screen.getByRole("button", { name: /Auto solve/i }));
+  expect(send).not.toHaveBeenCalled();
+  await act(async () => socket.onmessage({
+    data: JSON.stringify({ type: "cube_state_update", cubeState: solved })
+  }));
+  fireEvent.keyDown(window, { key: "u" });
+  expect(useCubeStore.getState().cubeState).toEqual(applyMoveToState(solved, "U"));
+  expect(send).toHaveBeenCalledTimes(1);
 });

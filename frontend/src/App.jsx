@@ -287,7 +287,7 @@ export default function App({ routeView = "home" }) {
 
   const handleMove = useCallback(
     (move) => {
-      if (!move || autoSolving || restoringBoard || awaitingChallengeState.current || sessionRef.current?.restoringPosition?.()) {
+      if (!move || autoSolving || restoringBoard || awaitingChallengeState.current) {
         return;
       }
 

@@ -305,10 +305,9 @@ const LiveSession = forwardRef(function LiveSession(
     boardRevision.current = 0;
     socket.binaryType = "arraybuffer";
 
-    const startingBoard = currentAttempt.current?.()?.cubeState;
     const reconnecting = Boolean(positionSocket.current);
-    let restorePosition = reconnecting || Boolean(startingBoard && !isSolved(startingBoard));
-    emitRestoring(restorePosition);
+    let awaitingFirstBoard = true;
+    emitRestoring(true);
     let previousMoves = [];
     socket.onopen = () => {
       if (wsRef.current !== socket) return;
@@ -375,13 +374,13 @@ const LiveSession = forwardRef(function LiveSession(
           case "cube_state_update":
             if (message.revision < boardRevision.current) break;
             positionSocket.current = socket;
-            if (restorePosition) {
+            if (awaitingFirstBoard) {
               // Each new tutor starts solved. Wait for its initial
               // snapshot before syncing so its message handler is ready.
-              restorePosition = false;
+              awaitingFirstBoard = false;
               emitRestoring(false);
               const attempt = currentAttempt.current?.();
-              if (attempt) {
+              if (attempt && (reconnecting || !isSolved(attempt.cubeState))) {
                 previousMoves = attempt.moves;
                 sendJson({ type: "cube_state_sync", cubeState: attempt.cubeState, reason: reconnecting ? "reconnect" : "practice" });
                 break;
@@ -458,6 +457,7 @@ const LiveSession = forwardRef(function LiveSession(
     socket.onclose = () => {
       if (wsRef.current !== socket) return;
       wsRef.current = null;
+      emitRestoring(false);
       emitStatus("disconnected");
       stopAudioPlayback();
 
@@ -655,10 +655,6 @@ const LiveSession = forwardRef(function LiveSession(
   }
 
   useImperativeHandle(ref, () => ({
-    restoringPosition() {
-      return Boolean(positionSocket.current && positionSocket.current !== wsRef.current);
-    },
-
     requestHint() {
       const demo = demoSessionRef.current;
       const inDemo = demo && demo.socket === wsRef.current && demo.socket.readyState === WebSocket.OPEN;
