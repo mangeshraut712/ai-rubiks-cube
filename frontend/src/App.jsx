@@ -1,3 +1,4 @@
+import { useTurnClick } from "./hooks/useTurnClick";
 import { Suspense, lazy, startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { Toaster, toast } from "react-hot-toast";
 import {
@@ -246,6 +247,7 @@ export default function App({ routeView = "home" }) {
     return () => window.clearInterval(interval);
   }, [storeSessionActive, startTimestamp]);
 
+  const playTurnClick = useTurnClick(settings.soundEnabled);
   const triggerHapticFeedback = useCallback(
     (duration = 50) => {
       if (
@@ -295,6 +297,7 @@ export default function App({ routeView = "home" }) {
         ]);
         sessionRef.current?.reportMoveApplied?.(move);
 
+        playTurnClick();
         triggerHapticFeedback();
       } catch (_error) {
         toast.error("Invalid move");
@@ -308,6 +311,7 @@ export default function App({ routeView = "home" }) {
       cubeState,
       animateMove,
       setCubeState,
+      playTurnClick,
       triggerHapticFeedback
     ]
   );
