@@ -108,7 +108,7 @@ export function useKeyboardShortcuts({
       // Theme toggle must not steal the D' cube move.
       if (key === "t" && event.shiftKey && !event.ctrlKey && !event.metaKey && onToggleDarkMode) {
         event.preventDefault();
-        onToggleDarkMode();
+        if (!event.repeat) onToggleDarkMode();
         return;
       }
 
