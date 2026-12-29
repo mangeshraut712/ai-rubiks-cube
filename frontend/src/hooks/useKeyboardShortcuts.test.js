@@ -166,6 +166,27 @@ describe("useKeyboardShortcuts", () => {
     expect(mockHandlers.onToggleChallenge).toHaveBeenCalledTimes(1);
   });
 
+  it("toggles the theme once per Shift+T press, including after a hold", () => {
+    renderHook(() => useKeyboardShortcuts(mockHandlers));
+
+    for (const repeat of [false, true, true, true]) {
+      const event = new KeyboardEvent("keydown", {
+        key: "T",
+        shiftKey: true,
+        repeat,
+        cancelable: true
+      });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    }
+    expect(mockHandlers.onToggleDarkMode).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "T", shiftKey: true }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "T", shiftKey: true }));
+    expect(mockHandlers.onToggleDarkMode).toHaveBeenCalledTimes(2);
+    expect(mockHandlers.onMove).not.toHaveBeenCalled();
+  });
+
   it("should handle dark mode toggle without taking the D prime move", () => {
     renderHook(() => useKeyboardShortcuts(mockHandlers));
 
