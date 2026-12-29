@@ -25,6 +25,18 @@ it.each(["I need support", "The background is dark", "That looks bright", "resol
 it("keeps complete commands and modifiers through punctuation and spacing", () => {
   expect(parseCommand("Please, turn   right twice!")).toBe("R2");
   expect(parseCommand("R counter-clockwise")).toBe("R'");
-  expect(parseCommand("R counterexample")).toBe("R");
-  expect(parseCommand("U network")).toBe("U");
+  expect(parseCommand("R counterexample")).toBeNull();
+  expect(parseCommand("U network")).toBeNull();
+});
+
+it.each(["U know what", "I got a B today", "Vitamin D twice daily", "Plan B please", "R and D"])(
+  "ignores isolated face letters in conversation: %s",
+  (text) => expect(parseCommand(text)).toBeNull()
+);
+
+it.each([
+  ["U", "U"], ["Please turn R twice", "R2"], ["F prime please", "F'"],
+  ["D counter-clockwise", "D'"], ["rotate B", "B"], ["L double", "L2"],
+])("recognizes a letter command: %s", (text, expected) => {
+  expect(parseCommand(text)).toBe(expected);
 });
