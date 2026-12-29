@@ -275,6 +275,7 @@ it("exports distinct tutor directions in order while suppressing equivalent repe
 
 it("keeps manual moves available before starting a session", async () => {
   render(<MemoryRouter><App routeView="live" /></MemoryRouter>);
+  expect(screen.getByRole("button", { name: /Solve preview/i }).disabled).toBe(true);
   const solve = screen.getByRole("button", { name: /Auto solve/i });
   fireEvent.keyDown(window, { key: "r" });
   fireEvent.click(solve);
@@ -798,4 +799,17 @@ it.each(["demo_mode", "connected"])("keeps a draft until the tutor is listening 
   send();
   expect(sent).toEqual(["Which face should I turn?"]);
   expect(input).toHaveValue("");
+});
+
+it("keeps Solve preview disabled until the tutor session is ready", async () => {
+  const { socket } = await connect({ ready: false });
+  const preview = () => screen.getByRole("button", { name: /Solve preview/i });
+  expect(preview().disabled).toBe(true);
+  await act(async () => socket.onmessage({
+    data: JSON.stringify({ type: "status", status: "connected" })
+  }));
+  await act(async () => socket.onmessage({
+    data: JSON.stringify({ type: "cube_state_update", cubeState: useCubeStore.getState().cubeState })
+  }));
+  expect(preview().disabled).toBe(false);
 });
