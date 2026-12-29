@@ -906,7 +906,7 @@ export default function App({ routeView = "home" }) {
                       <QuickActionButton
                         icon={FiZap}
                         label="Solve preview"
-                        disabled={restoringBoard}
+                        disabled={!storeSessionActive || !promptReady}
                         description="See the tutor's predicted solution path before committing."
                         onClick={() => sessionRef.current?.solvePreview?.()}
                         tone="blue"
