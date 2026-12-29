@@ -40,3 +40,8 @@ it.each([
 ])("recognizes a letter command: %s", (text, expected) => {
   expect(parseCommand(text)).toBe(expected);
 });
+
+it.each(["R prime twice", "R twice prime", "please turn F clockwise counter-clockwise"])(
+  "ignores multiple modifiers on one face letter instead of guessing a move: %s",
+  (text) => expect(parseCommand(text)).toBeNull()
+);
