@@ -245,16 +245,15 @@ export function parseCommand(transcript) {
     return command;
   }
 
-  // Parse single letters
-  const face = words.find((word) => /^[udlrfb]$/.test(word));
-  if (face) {
-    const move = face.toUpperCase();
-    if (wantsPrime) return move + "'";
-    if (wantsDouble) return move + "2";
-    return move;
-  }
-
-  return null;
+  // A letter names a face only when the entire utterance is a move.
+  const letter = normalized.trim().match(
+    /^(?:please )?(?:(?:turn|rotate) )?([udlrfb])(?: (prime|counter ?clockwise|counter|clockwise|twice|double|two))?(?: please)?$/
+  );
+  if (!letter) return null;
+  const move = letter[1].toUpperCase();
+  if (wantsPrime) return move + "'";
+  if (wantsDouble) return move + "2";
+  return move;
 }
 
 export default useVoiceCommands;
